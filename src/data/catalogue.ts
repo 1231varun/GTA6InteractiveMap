@@ -13,12 +13,12 @@ export interface CategoryInfo {
 }
 
 export const GROUPS: { id: GroupId; name: string; color: string }[] = [
-  { id: 'weapons', name: 'Weapons', color: '#ff7a5c' },
-  { id: 'loot', name: 'Loot and robberies', color: '#ffc447' },
-  { id: 'collect', name: 'Collectibles', color: '#b9a2ff' },
-  { id: 'rides', name: 'Vehicles and activities', color: '#8fdc6b' },
-  { id: 'places', name: 'Places', color: '#5fd4e6' },
-  { id: 'town', name: 'Town and services', color: '#e9dfc4' },
+  { id: 'weapons', name: 'Weapons', color: '#ff6f91' },
+  { id: 'loot', name: 'Loot and robberies', color: '#ffbf66' },
+  { id: 'collect', name: 'Collectibles', color: '#b69cff' },
+  { id: 'rides', name: 'Vehicles and activities', color: '#c9f27b' },
+  { id: 'places', name: 'Places', color: '#6fdcee' },
+  { id: 'town', name: 'Town and services', color: '#f3e6d6' },
 ];
 
 /** Icons are drawn for this project. */

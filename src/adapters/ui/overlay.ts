@@ -8,6 +8,7 @@ import { $, esc } from './dom';
 import { PinLayer, pinRadius, type PinMark } from './pin-layer';
 import { titleOf } from './pin-row';
 import { ICON_RADIUS, LIFT } from './pin-sprites';
+import { viewKey } from './view-key';
 
 type Box = [left: number, top: number, right: number, bottom: number];
 
@@ -172,8 +173,7 @@ export class Overlay {
   /** Runs after each frame. Cheap while nothing has changed. */
   update() {
     const { renderer, layout } = this.ui;
-    const { x, z, d, p, yaw, rise } = renderer.view;
-    const view = [x, z, d, p, yaw, rise, ...renderer.size].map((v) => v.toFixed(3)).join();
+    const view = viewKey(renderer);
     if (view === this.lastView && !this.dirty) return false;
     this.lastView = view;
     const now = performance.now();

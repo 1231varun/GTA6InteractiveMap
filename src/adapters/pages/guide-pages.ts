@@ -223,7 +223,7 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
     const intro = `<p>${count(written.length, 'guide entry covers', 'guide entries cover')} this area, and the map marks ${count(all.length, 'location')} here in total. Pick a name for the full directions.</p>
 ${pageButton(REGION_PAGES[i].slug, 'Explore this area on the map')}
 ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filter((p) => t.categories.includes(p.cat)).length })).filter((t) => t.n))}`;
-    const aside = drawMap(UP, written, all.filter((p) => p.imported), `Map of ${region.name}`, '#ffb84d'); // prettier-ignore
+    const aside = drawMap(UP, written, all.filter((p) => p.imported), `Map of ${region.name}`, '#ff5c9d'); // prettier-ignore
     const body = `${sections.join('')}
 <h2>Places in the area</h2><div class="cards small">${areas.join('')}</div>
 <h2>Other areas</h2>${regionLinks('../', i)}`;
@@ -257,7 +257,7 @@ ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filt
       crumbs: [],
       intro: `<p>Directions, codes and warnings for the things worth finding in Leonida. Every entry links to its spot on the map, where you can filter, search and keep track of what you've found.</p>
 <p><a class="to-map main" href="../">${MARKER}Open the interactive map</a></p>`,
-      aside: drawMap('../', [], [], 'Map of Leonida', '#ffb84d'),
+      aside: drawMap('../', [], [], 'Map of Leonida', '#ff5c9d'),
       body: `<h2>By what you're looking for</h2>${topicLinks()}<h2>By area</h2>${regionLinks('')}`,
     }),
   };
@@ -289,7 +289,7 @@ ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filt
       body: `<h2>Used on this site</h2><div class="cards">${CREDITS.map((c) => `<article><h3>${link(c)}</h3><p class="soft">By ${esc(c.by)}</p><p>${esc(c.use)}</p><p class="box">${esc(c.terms)}</p></article>`).join('')}</div>
 <h2>Guides we learned from</h2><p>The written entries are in our own words, based on facts from these guides. Each entry names the ones it used.</p>
 <ul class="names">${GUIDE_SOURCES.map((s) => `<li>${link(s)}</li>`).join('')}</ul>
-<h2>Made for Afterglow</h2><p>The drawn map, its terrain and roads, the 3D buildings, the icons and the written text were made for this project. Nothing was taken from the game's files, and no game screenshots, logos or artwork are used.</p>
+<h2>Made for Afterglow</h2><p>The drawn map, its terrain and roads, the 3D buildings, the icons, the sunset scene and the written text were made for this project. Nothing was taken from the game's files, and no game screenshots, logos or artwork are used.</p>
 <h2>The game</h2><p>Grand Theft Auto VI, its name, its characters and its places belong to Rockstar Games and Take-Two Interactive. Afterglow is an unofficial fan project. Neither company made, approved or supports it.</p>
 <h2>Something wrong?</h2><p>If your work is here and you'd like the credit changed or the work removed, please <a href="https://github.com/1231varun/GTA6InteractiveMap/issues">open an issue on GitHub</a>.</p>
 ${licences.length ? `<h2>Licences in full</h2>${licences.map(({ name, text }) => `<details><summary>${esc(name)}</summary><pre>${esc(text)}</pre></details>`).join('')}` : ''}`,

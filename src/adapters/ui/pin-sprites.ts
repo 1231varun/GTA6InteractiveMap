@@ -22,9 +22,9 @@ export interface Sprite {
 export const ICON_RADIUS = 8.5;
 /** And below this a number would cover the icon. */
 const COUNT_RADIUS = 10.5;
-const INK = '#11142b';
-const FOUND = '#6b6f94';
-const ACCENT = '#ffb84d';
+const INK = '#0e0d1d';
+const FOUND = '#716a96';
+const ACCENT = '#fff5c9';
 /** The round part sits this far above the tip, so the sides meet it without a kink. */
 export const LIFT = Math.SQRT2;
 
@@ -86,7 +86,7 @@ export class PinSprites {
     g.shadowColor = '#0008';
     g.shadowBlur = 3 * this.scale;
     g.shadowOffsetY = this.scale;
-    g.strokeStyle = '#11142bb0';
+    g.strokeStyle = '#0e0d1db0';
     g.lineWidth = state === 'plain' ? 3.4 : 5.4;
     g.stroke(shape);
     g.shadowColor = 'transparent';
@@ -124,7 +124,7 @@ export class PinSprites {
     g.roundRect(x - half, y - 6.5, half * 2, 13, 6.5);
     g.fillStyle = INK;
     g.fill();
-    g.fillStyle = '#fff5e6';
+    g.fillStyle = '#f7f2ff';
     g.fillText(text, x, y + 0.5);
   }
 }

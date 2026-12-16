@@ -14,4 +14,4 @@ export const badge = (category: Category) =>
   `<span class="dot" style="--c:${colorOf(category)}">${glyph(category)}</span>`;
 export const houseBadge = `<span class="dot"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11zM10 20v-6h4v6" ${STROKE}/></svg></span>`;
 export const placeBadge =
-  '<span class="dot" style="--c:#fff5e6"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2.4"/></svg></span>';
+  '<span class="dot" style="--c:#f7f2ff"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2.4"/></svg></span>';

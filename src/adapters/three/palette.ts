@@ -20,25 +20,25 @@ const SCENIC: Record<TimeOfDay, Palette> = {
     dir: [0.5, 0.95, 0.35], night: 0,
   },
   dusk: {
-    shallow: '#79c9b2', mid: '#2b7f8f', deep: '#113d5a', sand: '#f8d2a2', grass: '#8f9c58', forest: '#42684a', wet: '#647f55',
-    farm: '#c0a35a', city: '#b8a191', road: '#ffeccb', hw: '#ffb45a', asph: '#675f62', rock: '#9c8371', fog: '#f7b98f', sky: '#5f7fae', sun: '#ffcb95', amb: '#8087a4',
+    shallow: '#7fcfc6', mid: '#3f7396', deep: '#2a3059', sand: '#ffd3ad', grass: '#8d9a5c', forest: '#43654f', wet: '#62795c',
+    farm: '#c4a468', city: '#bda2a4', road: '#ffeadb', hw: '#ffa9a0', asph: '#665d6b', rock: '#a0837f', fog: '#f7a7a6', sky: '#7767b3', sun: '#ffc3a0', amb: '#8a82b0',
     dir: [-0.78, 0.5, 0.36], night: 0.34,
   },
   night: {
-    shallow: '#1f6a72', mid: '#0f3d52', deep: '#071c30', sand: '#6f6c70', grass: '#2f463c', forest: '#1d3632', wet: '#273f36',
-    farm: '#474b3a', city: '#343846', road: '#e8c088', hw: '#ffc069', asph: '#2b2d38', rock: '#4c4d55', fog: '#131f3a', sky: '#0a1228', sun: '#6283ad', amb: '#4e607d',
+    shallow: '#2b6d86', mid: '#1b3a66', deep: '#0f1638', sand: '#756a80', grass: '#33453f', forest: '#203538', wet: '#2a3e3c',
+    farm: '#4b4842', city: '#383650', road: '#f0c0a6', hw: '#ff9fbe', asph: '#2d2b3c', rock: '#504a5c', fog: '#2a1f4a', sky: '#110e28', sun: '#7a7cba', amb: '#565a86',
     dir: [0.35, 0.8, -0.45], night: 1,
   },
 }; // prettier-ignore
 
 const STREETS_LIGHT: Palette = {
-  shallow: '#bfe6e3', mid: '#a3d8dc', deep: '#94cdd6', sand: '#f7ebcb', grass: '#f1eee2', forest: '#cfe5bd', wet: '#dcead0',
-  farm: '#eef0d6', city: '#e9e4da', road: '#ffffff', hw: '#ffc27a', asph: '#d9d3c6', rock: '#c9c0ae', fog: '#e8f0ee', sky: '#cfe4ea', sun: '#fff8ea', amb: '#b9c0c8',
+  shallow: '#cfe0f7', mid: '#b9d0f0', deep: '#aac3ea', sand: '#fbe8dc', grass: '#f4f0f8', forest: '#d2e6cb', wet: '#dfecdc',
+  farm: '#f0eede', city: '#e8e1ec', road: '#ffffff', hw: '#ffa6bd', asph: '#d6cddc', rock: '#c5bacd', fog: '#ece9f6', sky: '#cfe4ea', sun: '#fff8ea', amb: '#b9c0c8',
   dir: [0.45, 0.9, 0.35], night: 0,
 }; // prettier-ignore
 const STREETS_DARK: Palette = {
-  shallow: '#1c4150', mid: '#173746', deep: '#142f3e', sand: '#4a4538', grass: '#262a3d', forest: '#26403a', wet: '#24373a',
-  farm: '#2f3440', city: '#313650', road: '#59608a', hw: '#d08a45', asph: '#1d2033', rock: '#20243a', fog: '#171a30', sky: '#141730', sun: '#aab4da', amb: '#59608a',
+  shallow: '#283a6a', mid: '#20305c', deep: '#1a2750', sand: '#4d4150', grass: '#272440', forest: '#283f45', wet: '#27363f',
+  farm: '#312d48', city: '#353057', road: '#665f96', hw: '#e07a9d', asph: '#1c1930', rock: '#221f3a', fog: '#17142c', sky: '#14112a', sun: '#aab4da', amb: '#59608a',
   dir: [0.35, 0.8, -0.45], night: 0,
 }; // prettier-ignore
 const PALETTES: Record<MapStyle, Record<TimeOfDay, Palette>> = {
@@ -47,7 +47,7 @@ const PALETTES: Record<MapStyle, Record<TimeOfDay, Palette>> = {
 };
 
 /** Surround behind flat images and tiles. */
-export const BACKDROP = '#11142b';
+export const BACKDROP = '#0e0d1d';
 
 /** The shaders work directly in display colours. */
 export const displayColor = (hex: string) => new Color(hex).convertLinearToSRGB();
