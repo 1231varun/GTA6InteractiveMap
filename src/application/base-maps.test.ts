@@ -50,7 +50,7 @@ function setUp() {
     images: { save: async () => {}, load: async () => undefined, remove: async () => {} },
     decoder,
     library: {
-      load: async () => ({ tileSets: [], photos: [] }),
+      load: async () => ({ tileSets: [], photos: [], hasSurvey: false }),
       tileUrl: (_set, _tile, withPatches) => (withPatches ? 'patched.jpg' : 'plain.jpg'),
     },
     notifier,
@@ -69,6 +69,16 @@ let app: ReturnType<typeof setUp>;
 beforeEach(() => void (app = setUp()));
 
 describe('base maps', () => {
+  it("adds names and a credit to the game's own map, and leaves its colours alone", async () => {
+    app.maps.setTileSets([tiles, { ...tiles, id: 'real', isGameMap: true, credit: 'Someone' }]);
+    await app.maps.choose('tiles:real');
+    expect([app.maps.needsNames, app.maps.canSoften, app.maps.credit]).toEqual([true, false, 'Someone']);
+    expect(app.renderer.setSoft).toHaveBeenLastCalledWith(false);
+    await app.maps.choose('tiles:anna,3');
+    expect([app.maps.needsNames, app.maps.canSoften, app.maps.credit]).toEqual([false, true, '']);
+    expect(app.renderer.setSoft).toHaveBeenLastCalledWith(true);
+  });
+
   it('keeps your place when switching to tiles and back', async () => {
     await app.maps.choose('tiles:anna,3');
     const [x, z] = tileFrame.toMap([120, 340]);

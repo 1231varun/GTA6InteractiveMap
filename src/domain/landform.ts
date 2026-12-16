@@ -25,6 +25,8 @@ export interface BuiltArea {
 
 export interface Road {
   roadClass: RoadClass;
+  /** Half the width of the road, when it's known. */
+  halfWidth?: number;
   points: Vec2[];
   /** x, y and surface height, about one unit apart. */
   deck: [number, number, number][];
@@ -32,6 +34,8 @@ export interface Road {
 
 export interface Bridge {
   roadClass: RoadClass;
+  /** Half the width of the deck, when it's known. */
+  halfWidth?: number;
   deck: [number, number, number][];
 }
 
@@ -185,8 +189,27 @@ export interface Cover {
   dry: number;
 }
 
+/** What everything that stands on the map needs to know about the ground. */
+export interface Land {
+  readonly roads: Road[];
+  readonly bridges: Bridge[];
+  readonly builtAreas: BuiltArea[];
+  /** Distance to the shore. Positive on land, negative at sea. */
+  shoreAt(x: number, y: number): number;
+  /** Distance to the edge of the nearest road. */
+  roadAt(x: number, y: number): number;
+  /** How built-up a spot is, from 0 to 1. */
+  urbanAt(x: number, y: number): number;
+  heightAt(x: number, y: number): number;
+  coverAt(x: number, y: number): Cover;
+  isFarmed(x: number, y: number): boolean;
+  isWet(x: number, y: number, margin?: number): boolean;
+  /** Moves a point that belongs on land back inside the shoreline. */
+  ashore(x: number, y: number, margin?: number): Vec2;
+}
+
 /** Afterglow's own land: coast, lakes, hills, ground cover, towns and roads. */
-export class Landform {
+export class Landform implements Land {
   readonly grid: DistanceGrid;
   /** Distance to the shore. Positive on land, negative at sea. */
   readonly shore: Float32Array;

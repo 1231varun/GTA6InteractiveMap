@@ -8,6 +8,7 @@ import {
   IcosahedronGeometry,
   Matrix4,
   Vector3,
+  type Material,
 } from 'three';
 import { hedgerows } from '../../domain/fields';
 import { createRandom, noise } from '../../domain/geometry';
@@ -73,7 +74,7 @@ const broadleaf = (detailed: boolean) =>
       : [part(new IcosahedronGeometry(0.66, 0).scale(1.2, 0.85, 1.2).translate(0, 0.6, 0), '#668f5d')],
   ); // prettier-ignore
 
-type Species = 'palm' | 'pine' | 'broadleaf';
+export type Species = 'palm' | 'pine' | 'broadleaf';
 
 function speciesAt(
   land: Landform,
@@ -137,9 +138,19 @@ export function createVegetation(land: Landform, quality: Quality, materials: Ma
           plant(py > 430 ? 'palm' : 'broadleaf', px, py, 0.55 + random() * 0.25);
       }
 
+  return growTrees(trees, quality, materials);
+}
+
+/** Draws planted trees, in full detail near the camera and simply further away. */
+export function growTrees(
+  trees: Record<Species, Instance[]>,
+  quality: Quality,
+  materials: Materials,
+  shadow?: Material,
+) {
   const models: Record<Species, [near: BufferGeometry, far: BufferGeometry]> = quality.high
     ? {
-        palm: [palm(11, 5), palm(6, 1)],
+        palm: [palm(14, 4), palm(7, 1)],
         pine: [pine(5, 10), pine(2, 5)],
         broadleaf: [broadleaf(true), broadleaf(false)],
       }
@@ -151,13 +162,15 @@ export function createVegetation(land: Landform, quality: Quality, materials: Ma
   const group = new Group();
   const layers = (Object.keys(models) as Species[]).map((species) => {
     const [near, far] = models[species];
-    return new ChunkedInstances(trees[species], { near, far, material: materials.tree, chunk: 80 });
+    return new ChunkedInstances(trees[species], { near, far, material: materials.tree, shadow, chunk: 50 });
   });
   for (const layer of layers) group.add(layer.group);
   return {
     group,
     count: trees.palm.length + trees.pine.length + trees.broadleaf.length,
-    update: (camera: Vector3) =>
-      layers.forEach((l) => l.update(camera, quality.detailRange * 0.55, quality.treeRange, false)),
+    update: (camera: Vector3, hasShadows = false) =>
+      layers.forEach((l) =>
+        l.update(camera, quality.detailRange * 0.3, quality.treeRange, hasShadows, quality.detailRange * 0.6),
+      ),
   };
 }

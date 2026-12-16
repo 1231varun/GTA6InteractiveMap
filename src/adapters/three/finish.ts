@@ -34,7 +34,8 @@ export class Finish {
   ) {
     this.composer = new EffectComposer(
       renderer,
-      new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 }),
+      // The stencil keeps overlapping shadows from darkening each other.
+      new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4, stencilBuffer: true }),
     );
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.bloom);

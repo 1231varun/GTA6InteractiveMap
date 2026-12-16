@@ -46,6 +46,8 @@ export interface GuideDependencies {
   regions: Region[];
   categoryNames: Record<Category, string>;
   projection: Projection;
+  /** Set when our own map is drawn to scale, like the game's. */
+  drawnFrame?: MapFrame;
   repository: StateRepository;
   sync: ProgressSync;
   clock: Clock;
@@ -58,11 +60,12 @@ export class Guide {
   private progress: Progress;
   private readonly byId: Map<string, Pin>;
   private own: Pin[] = [];
-  private frame: MapFrame | null = null;
+  private frame: MapFrame | null;
   private positions = new Map<string, Vec2>();
   private only: { name: string; categories: readonly Category[] } | null = null;
 
   constructor(private readonly deps: GuideDependencies) {
+    this.frame = deps.drawnFrame ?? null;
     const { settings, progress } = deps.repository.load();
     this.settings = { ...defaultSettings(), ...settings };
     this.progress = progress;
@@ -143,7 +146,7 @@ export class Guide {
 
   /** Pass null for the drawn map. */
   useFrame(frame: MapFrame | null) {
-    this.frame = frame;
+    this.frame = frame ?? this.deps.drawnFrame ?? null;
     this.positions.clear();
     this.events.emit('frame');
   }
@@ -164,7 +167,9 @@ export class Guide {
   }
   positionOfPlace(key: string): Vec2 {
     const p = this.deps.places[key];
-    return this.frame ? this.frame.toMap(p.g ?? this.deps.projection.toGame([p.x, p.y])) : [p.x, p.y];
+    return this.frame
+      ? this.frame.toMap(p.g ?? p.label ?? this.deps.projection.toGame([p.x, p.y]))
+      : [p.x, p.y];
   }
   /** Game coordinates of a spot on the current map, and back. They survive a change of base map. */
   gameAt(at: Vec2): Vec2 {

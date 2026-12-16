@@ -10,3 +10,5 @@ coverage/
 # Afterglow finds them here when you run it on this computer. See docs/data-sources.md.
 /tiles/
 /photos/
+/survey/
+/survey-next/

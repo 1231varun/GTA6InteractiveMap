@@ -1,9 +1,9 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, PlaneGeometry, type Material } from 'three';
-import { BOUNDS, BOUNDS_HEIGHT, BOUNDS_WIDTH, type Landform } from '../../domain/landform';
+import { BOUNDS, BOUNDS_HEIGHT, BOUNDS_WIDTH, type Land } from '../../domain/landform';
 
 const HORIZON = 7000;
 
-function terrain(land: Landform, step: number) {
+function terrain(land: Pick<Land, 'heightAt'>, step: number) {
   const columns = Math.round(BOUNDS_WIDTH / step);
   const rows = Math.round(BOUNDS_HEIGHT / step);
   const positions = new Float32Array((columns + 1) * (rows + 1) * 3);
@@ -33,7 +33,7 @@ function terrain(land: Landform, step: number) {
 }
 
 /** The land, plus four large skirts that carry the sea out to the horizon. */
-export function createGround(land: Landform, step: number, material: Material) {
+export function createGround(land: Pick<Land, 'heightAt'>, step: number, material: Material) {
   const group = new Group();
   const { x0, y0, x1, y1 } = BOUNDS;
   const meshes = [new Mesh(terrain(land, step), material)];

@@ -35,14 +35,13 @@ export class LayersMenu {
     const { soft, patches } = guide.settings;
     const tick = (key: string, on: boolean, text: string) =>
       `<label class="wide"><input type="checkbox" data-tick="${key}" ${on ? 'checked' : ''}>${text}</label>`;
-    const onTiles = maps.canTilt && !maps.isDrawn;
     const options = maps.options.map(
       (o) =>
         `<button class="style" role="radio" data-base="${esc(o.id)}" aria-checked="${o.id === maps.current}">${swatch(o)}<span>${esc(o.name)}</span></button>`,
     );
     this.menu.innerHTML = `${options.join('')}
       ${isLocalCopy() && !maps.options.some((o) => o.kind === 'tiles') ? NO_TILES : ''}
-      ${onTiles ? tick('soft', soft, 'Softer colours') : ''}
+      ${maps.canSoften ? tick('soft', soft, 'Softer colours') : ''}
       ${maps.hasPatches ? tick('patches', patches, "Add other fans' drawings") : ''}
       ${maps.image ? '<button class="wide" data-do="align">Line up this image</button>' : ''}
       <button class="wide" data-do="add">Add my own map image</button>`;

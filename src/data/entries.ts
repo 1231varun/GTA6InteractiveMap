@@ -303,11 +303,7 @@ e('y-alcazar', 'style', 'Novak Alcazar watch', 'keylento', 37, 1, { d: 'A luxury
 
 /* ───────────── Flamingos and meteorites ───────────── */
 
-e('p-mid', 'flamingo', 'Eccentric house flamingo', 'keylento', -11, 3, { d: 'In the garden of the oddly decorated house in mid-Key Lento.', src: 'BL' });
-e('p-costa', 'flamingo', 'La Costa flamingo', 'capri', -8, 10, { d: 'Outside La Costa in south-west Capri, two blocks from Hair By Clair.', src: 'BL' });
 e('p-hallow', 'flamingo', 'Halloween House flamingo', 'capri', 11, -7, { d: 'In the Halloween House garden.', src: 'BL' });
-e('p-watson', 'flamingo', 'Watson Bay flamingo', 'watson', -3, -10, { d: 'Behind a house on the west side, at the north end of town.', src: 'BL' });
-e('p-abismo', 'flamingo', 'Abismo Key flamingo', 'abismo', 9, 3, { d: 'On the south-east coast of Abismo Key.', src: 'BL' });
 e('m-carcass', 'meteor', 'Carcass chunk', 'abismo', 0, 5, { d: 'Beside the Abismo Key Carcass, on the seaward edge.', src: 'BL' });
 e('m-belpoint', 'meteor', 'Belpoint pier chunk', 'belpoint', 0, -10, { d: 'Under the pier at the north of Belpoint Island.', src: 'BL' });
 e('m-sos', 'meteor', 'SOS beach chunks', 'lonely', -2, 1, { d: 'Two chunks on a lonely island south of Bobcat Key.', s: ['Boat to the island at night, when the chunks glow.', 'Take one from the SOS sign.', 'Cross to the opposite beach for the second.'], need: 'A boat.', src: 'BL' });

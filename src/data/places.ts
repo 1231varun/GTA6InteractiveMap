@@ -9,6 +9,7 @@
 // tier: 1 region, 2 town or major island, 3 district or small island
 // u:    radius of the built-up area, h: how tall its buildings get
 // g:    the same spot in GTAVIMap's coordinates, used to fit imported markers
+// label: where the name goes on a map drawn to scale, in the same coordinates
 // loose: true when guides only give a county or disagree on the position
 
 import type { Place } from '../domain/places';
@@ -18,11 +19,11 @@ const define = <K extends string>(places: Record<K, Place>) => places;
 export const PLACES = define({
   // Regions
   kalaga:      { name: 'Mount Kalaga', x: 455, y: 128, g: [-3572, 6615], tier: 1, info: 'Wooded peaks, rivers and trails in the far north, in Lummox County.' },
-  gellhornR:   { name: 'Kelly County', x: 300, y: 420, tier: 1, info: 'The western interior, from the Port Gellhorn coast to the farms around Ambrosia.' },
-  leonard:     { name: 'Leonard County', x: 660, y: 350, tier: 1, info: 'The eastern interior between Lake Leonida and the Atlantic coast.' },
-  grassrivers: { name: 'Grassrivers', x: 430, y: 735, tier: 1, info: 'Wetland and mangrove country in the south-west. Airboats, alligators and very few roads.' },
-  vicecity:    { name: 'Vice City', x: 690, y: 735, tier: 1, info: 'The state\'s biggest city, on the south-east Atlantic coast.' },
-  keys:        { name: 'Leonida Keys', x: 560, y: 1165, tier: 1, info: 'An island chain off the southern tip, joined by bridges along one main road.' },
+  gellhornR:   { name: 'Kelly County', x: 300, y: 420, label: [-5766, 3189], tier: 1, info: 'The western interior, from the Port Gellhorn coast to the farms around Ambrosia.' },
+  leonard:     { name: 'Leonard County', x: 660, y: 350, label: [-964, 4086], tier: 1, info: 'The eastern interior between Lake Leonida and the Atlantic coast.' },
+  grassrivers: { name: 'Grassrivers', x: 430, y: 735, label: [-3601, -4430], tier: 1, info: 'Wetland and mangrove country in the south-west. Airboats, alligators and very few roads.' },
+  vicecity:    { name: 'Vice City', x: 690, y: 735, label: [-673, -391], tier: 1, info: 'The state\'s biggest city, on the south-east Atlantic coast.' },
+  keys:        { name: 'Leonida Keys', x: 560, y: 1165, label: [-2510, -5759], tier: 1, info: 'An island chain off the southern tip, joined by bridges along one main road.' },
 
   // Towns
   gellhorn:    { name: 'Port Gellhorn', x: 208, y: 300, g: [-6501, 3968], tier: 2, u: 34, h: 4, info: 'A faded resort town on the north-west Gulf coast: motels, docks, strip malls and a closed funfair.' },
@@ -40,7 +41,7 @@ export const PLACES = define({
   bonanza:     { name: 'Bonanza', x: 405, y: 34, g: [-4108, 8429], tier: 2, u: 9, h: 1.6, info: 'An old mining area in Lummox County.' },
   moreau:      { name: 'Moreau', x: 452, y: 64, g: [-3556, 7817], tier: 2, u: 8, h: 1.6, info: 'A small Lummox County town below the mountains.' },
   grayson:     { name: 'Grayson', x: 318, y: 112, g: [-5533, 6902], tier: 2, u: 8, h: 1.6, info: 'A Lummox County town near Bonanza.' },
-  tallaloko:   { name: 'Tallaloko', x: 676, y: 192, tier: 2, u: 8, h: 1.4, loose: true, info: 'East Lummox County, beside Lake Tallaloko.' },
+  tallaloko:   { name: 'Tallaloko', x: 676, y: 192, label: [-1781, 7127], tier: 2, u: 8, h: 1.4, loose: true, info: 'East Lummox County, beside Lake Tallaloko.' },
   pelican:     { name: 'Pelican Valley', x: 530, y: 925, g: [-3732, -4062], tier: 2, info: 'Marsh south of Hamlet. Bring a boat and a torch, and expect alligators.' },
 
   // Vice City districts
@@ -66,7 +67,7 @@ export const PLACES = define({
   ocean:       { name: 'Ocean Beach', x: 804, y: 694, g: [1780, 313], tier: 3, u: 16, h: 6, info: 'The southern end of the barrier island, along Shore Drive.' },
   starfish:    { name: 'Starfish Island', x: 766, y: 686, g: [773, 512], tier: 3, u: 6, h: 1.5, info: 'Gated mansions in the bay.' },
   dalton:      { name: 'Dalton Island', x: 806, y: 768, g: [1849, -1366], tier: 3, u: 5, h: 1.5, info: 'A private island in the bay.' },
-  rialto:      { name: 'Rialto Islands', x: 766, y: 667, tier: 3, u: 5, h: 1.5, loose: true, info: 'Small residential islands in the bay.' },
+  rialto:      { name: 'Rialto Islands', x: 766, y: 667, label: [527, 1218], tier: 3, u: 5, h: 1.5, loose: true, info: 'Small residential islands in the bay.' },
   vespucci:    { name: 'Vespucci Island', x: 754, y: 651, g: [459, 1311], tier: 3, u: 6, h: 1.5, info: 'A mansion island in the Rialto group, reached by a bridge from Vice Beach.' },
   casanova:    { name: 'Casanova Island', x: 777, y: 651, g: [1225, 1412], tier: 3, u: 5, h: 1.5, info: 'A row of waterfront homes.' },
   catalan:     { name: 'Catalan Key', x: 742, y: 794, g: [-235, -2118], tier: 3, u: 7, h: 7, info: 'An island key off Peacock Bay.' },

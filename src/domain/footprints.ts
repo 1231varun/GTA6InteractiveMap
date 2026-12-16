@@ -134,3 +134,6 @@ export function traceFootprints(mask: Uint8Array, width: number, smallest = 12, 
 /** Everything above in one go: from the pixels of a map to the buildings on it. */
 export const readFootprints = (pixels: ArrayLike<number>, width: number, shade: Shade) =>
   traceFootprints(tidyMask(maskBuildings(pixels, shade), width), width);
+/** The same from a mask that's already made. */
+export const readFootprintsFrom = (mask: Uint8Array, width: number, smallest: number, slack: number) =>
+  traceFootprints(tidyMask(mask, width), width, smallest, slack);

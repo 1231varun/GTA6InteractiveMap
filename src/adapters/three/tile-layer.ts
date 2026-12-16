@@ -16,12 +16,14 @@ import {
   type Scene,
 } from 'three';
 import { TILE_SCALE, tileFrame } from '../../application/base-maps';
-import { findSheet, tileBounds, tileKey, tilesFor, type GroundView, type TileAddress, type TileSet } from '../../domain/tiles'; // prettier-ignore
+import { FAN_GRID, findSheet, tileBounds, tileKey, tilesFor, type GroundView, type TileAddress, type TileSet } from '../../domain/tiles'; // prettier-ignore
 import { FOG } from './shaders';
 import type { SharedUniforms } from './uniforms';
 
-/** Enough for a large, sharp screen. Each tile takes about 5 MB on the graphics card. */
+/** Enough for a large, sharp screen. A full-size tile takes about 5 MB on the graphics card. */
 const MAX_TILES = 110;
+/** More pieces than this and drawing them slows down, however small they are. */
+const MAX_SMALL_TILES = 640;
 const PARALLEL = 8;
 /** Handing over more than this at once makes the map stutter. */
 const UPLOADS_PER_FRAME = 2;
@@ -74,6 +76,8 @@ export class TileLayer {
   private url: (tile: TileAddress) => string = () => '';
   private loading = 0;
   private clock = 0;
+  /** How many times narrower this set's pictures are than usual. Small ones come in larger numbers. */
+  private smaller = 1;
 
   constructor(
     scene: Scene,
@@ -101,8 +105,12 @@ export class TileLayer {
     this.clear();
     this.set = set;
     this.url = url;
+    this.smaller = FAN_GRID.pixels / (set.grid ?? FAN_GRID).pixels;
     this.own.uSheet.value.set(...ANYWHERE);
     this.group.visible = true;
+  }
+  private get most() {
+    return Math.min(MAX_TILES * this.smaller ** 2, Math.max(MAX_TILES, MAX_SMALL_TILES));
   }
   /** 1 for the tiles' own colours, 0 for grey. */
   setColor(amount: number) {
@@ -113,11 +121,12 @@ export class TileLayer {
     if (!this.set) return;
     this.clock++;
     this.own.uTint.value = tilt;
-    for (const { entry, bitmap } of this.arrived.splice(0, UPLOADS_PER_FRAME)) this.place(entry, bitmap);
-    for (const tile of tilesFor(view, this.set).slice(0, MAX_TILES)) {
+    for (const { entry, bitmap } of this.arrived.splice(0, UPLOADS_PER_FRAME * this.smaller))
+      this.place(entry, bitmap);
+    for (const tile of tilesFor(view, this.set).slice(0, this.most)) {
       const known = this.tiles.get(tileKey(tile));
       if (known) known.usedAt = this.clock;
-      else if (this.loading < PARALLEL) void this.load(tile);
+      else if (this.loading < PARALLEL * this.smaller) void this.load(tile);
     }
     let isFading = this.arrived.length > 0;
     for (const { mesh, usedAt } of this.tiles.values()) {
@@ -154,7 +163,7 @@ export class TileLayer {
 
   private place(entry: LoadedTile, bitmap: ImageBitmap) {
     const { address } = entry;
-    const { corner, size } = tileBounds(address);
+    const { corner, size } = tileBounds(address, this.set?.grid);
     const [x, y] = tileFrame.toMap(corner);
     const width = size * TILE_SCALE;
     if (address.z === 0) this.measure(bitmap, x, y, width);
@@ -206,11 +215,11 @@ export class TileLayer {
     mesh.material.dispose();
   }
   private evict() {
-    if (this.tiles.size <= MAX_TILES) return;
+    if (this.tiles.size <= this.most) return;
     const idle = [...this.tiles]
       .filter(([, t]) => t.mesh && t.usedAt < this.clock)
       .sort((a, b) => a[1].usedAt - b[1].usedAt);
-    for (const [key, { mesh }] of idle.slice(0, this.tiles.size - MAX_TILES)) {
+    for (const [key, { mesh }] of idle.slice(0, this.tiles.size - this.most)) {
       this.discard(mesh!);
       this.tiles.delete(key);
     }

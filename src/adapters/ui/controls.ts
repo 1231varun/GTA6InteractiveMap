@@ -32,6 +32,9 @@ export class Controls {
     const only = $('#only');
     only.hidden = !guide.showingOnly;
     $('span', only).textContent = `Showing only: ${guide.showingOnly}`;
+    const credit = $('#credit');
+    credit.hidden = !maps.credit;
+    credit.textContent = maps.credit;
     // Daylight only shows on a flat tile map once there are buildings to light.
     $('#times').hidden = !maps.isDrawn && !(maps.canTilt && settings.mode === '3d');
   }

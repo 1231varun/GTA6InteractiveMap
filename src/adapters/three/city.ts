@@ -1,7 +1,7 @@
 import { Color, Group, Matrix4, Vector3 } from 'three';
 import { createRandom } from '../../domain/geometry';
 import { BLOCK, INTERIORS, LOTS, lotKey, type InteriorKind, type InteriorSite } from '../../domain/interiors';
-import type { BuiltArea, Landform } from '../../domain/landform';
+import type { BuiltArea, Land, Landform } from '../../domain/landform';
 import { buildingModel, plainBuilding, type BuildingModel } from './building-models';
 import { ChunkedInstances, type Instance } from './chunked-instances';
 import { box } from './geometry-kit';
@@ -169,6 +169,22 @@ export function createCity(
       }),
     );
 
+  const interiors = createInteriors(land, sites, materials);
+  group.add(interiors.group);
+  for (const layer of layers) group.add(layer.group);
+  return {
+    group,
+    update(camera: Vector3, detailRange: number, shadows: boolean) {
+      layers.forEach((l) => l.update(camera, detailRange, 9000, shadows));
+      interiors.update(camera, detailRange, shadows);
+    },
+  };
+}
+
+/** The cutaway buildings you can look inside. */
+export function createInteriors(land: Land, sites: readonly InteriorSite[], materials: Materials) {
+  const group = new Group();
+  const layers: ChunkedInstances[] = [];
   const block = box(2, 1.2, 1.8, 0, 0, 0);
   for (const kind of Object.keys(INTERIORS) as InteriorKind[]) {
     const color: Color = displayColor(INTERIORS[kind].color);

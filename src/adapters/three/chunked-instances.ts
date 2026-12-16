@@ -93,12 +93,12 @@ export class ChunkedInstances {
     return chunk;
   }
 
-  update(camera: Vector3, detailRange: number, viewRange: number, shadows: boolean) {
+  update(camera: Vector3, detailRange: number, viewRange: number, shadows: boolean, shadowRange = viewRange) {
     for (const { centre, radius, near, far, shadow } of this.chunks) {
       const distance = camera.distanceTo(centre) - radius;
       near.visible = distance < detailRange;
       far.visible = !near.visible && distance < viewRange;
-      if (shadow) shadow.visible = shadows && distance < viewRange;
+      if (shadow) shadow.visible = shadows && distance < shadowRange;
     }
   }
 }

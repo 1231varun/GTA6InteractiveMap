@@ -1317,3 +1317,24 @@ body.drop::after {
 #welcome-close:hover {
   background: #ffc9d7;
 }
+
+/* Who owns the map picture, when it isn't ours */
+#credit {
+  position: absolute;
+  right: 14px;
+  bottom: 2px;
+  font-size: 11px;
+  color: #fff;
+  text-shadow:
+    0 0 4px #000,
+    0 0 2px #000;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  #credit {
+    left: 10px;
+    right: auto;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    font-size: 10px;
+  }
+}

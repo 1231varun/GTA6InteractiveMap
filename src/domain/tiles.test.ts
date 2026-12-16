@@ -41,6 +41,16 @@ describe('tiles', () => {
       if (z) expect(listed.has(tileKey({ z: z - 1, x: x >> 1, y: y >> 1 }))).toBe(true);
   });
 
+  it('follows a map with its own square of the world and smaller pictures', () => {
+    const grid = { corner: [-15872, 13312] as const, size: 24576, pixels: 256 };
+    expect(tileBounds({ z: 1, x: 1, y: 1 }, grid)).toEqual({ corner: [-3584, 1024], size: 12288 });
+    // A quarter of the width needs two more levels to look as sharp.
+    const view = above(100, 100, 50, 3);
+    expect(deepest(view, { ...set, grid })).toBe(
+      deepest(view, { ...set, grid: { ...grid, pixels: 1024 } }) + 2,
+    );
+  });
+
   it('spends detail on near ground when the view is tilted', () => {
     const tilted: GroundView = {
       isVisible: () => true,

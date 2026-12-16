@@ -1,5 +1,5 @@
 import type { Vec2 } from './geometry';
-import type { Landform } from './landform';
+import type { Land } from './landform';
 import type { Places } from './places';
 import type { Projection } from './projection';
 
@@ -68,7 +68,7 @@ export function buildPins(
   entries: readonly GuideEntry[],
   markers: MarkerFile,
   places: Places,
-  landform: Landform,
+  landform: Land,
   projection: Projection,
   notes: Readonly<Record<string, MarkerNote>> = {},
 ): Pin[] {

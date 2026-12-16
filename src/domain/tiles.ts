@@ -1,8 +1,16 @@
 import type { Vec2 } from './geometry';
 
-/** The square world the tiles divide up: 32,768 game units wide, centred on the origin. */
-export const TILE_WORLD = 32768;
-export const TILE_PIXELS = 1024;
+/** The square of the game world that a set of tiles divides up. */
+export interface TileGrid {
+  /** North-west corner, in game units. */
+  corner: Vec2;
+  /** Width of the square, in game units. */
+  size: number;
+  /** Width of one tile's picture. */
+  pixels: number;
+}
+/** What fan maps use: 32,768 game units wide, centred on the origin. */
+export const FAN_GRID: TileGrid = { corner: [-16384, 16384], size: 32768, pixels: 1024 };
 
 export interface TileAddress {
   z: number;
@@ -26,6 +34,12 @@ export interface TileSet {
   patches: ReadonlyMap<string, string>;
   /** The grey the author fills buildings with, darkest and lightest, 0 to 255. */
   buildings?: Shade;
+  /** Left out for the usual fan map grid. */
+  grid?: TileGrid;
+  /** The game's own map: no names drawn on it, and colours that are already easy on the eye. */
+  isGameMap?: boolean;
+  /** Who the picture belongs to, shown on the map. */
+  credit?: string;
 }
 export type Shade = readonly [from: number, to: number];
 
@@ -49,9 +63,9 @@ const hasTile = ({ ranges }: TileSet, { z, x, y }: TileAddress) => {
   return !!r && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 };
 
-export function tileBounds({ z, x, y }: TileAddress): TileBounds {
-  const size = TILE_WORLD / 2 ** z;
-  return { corner: [x * size - TILE_WORLD / 2, TILE_WORLD / 2 - y * size], size };
+export function tileBounds({ z, x, y }: TileAddress, grid = FAN_GRID): TileBounds {
+  const size = grid.size / 2 ** z;
+  return { corner: [grid.corner[0] + x * size, grid.corner[1] - y * size], size };
 }
 
 /**
@@ -61,18 +75,19 @@ export function tileBounds({ z, x, y }: TileAddress): TileBounds {
  * included as well: they fill the view until the sharper ones arrive.
  */
 export function tilesFor(view: GroundView, set: TileSet): TileAddress[] {
+  const { grid = FAN_GRID } = set;
   const found: TileAddress[] = [];
   let level: TileAddress[] = [{ z: 0, x: 0, y: 0 }];
   while (level.length) {
     const seen = level
       .filter((tile) => hasTile(set, tile))
-      .map((tile) => ({ tile, bounds: tileBounds(tile) }))
+      .map((tile) => ({ tile, bounds: tileBounds(tile, grid) }))
       .filter(({ bounds }) => view.isVisible(bounds))
       .map(({ tile, bounds }) => ({ tile, bounds, unitsPerPixel: view.unitsPerPixel(bounds) }))
       .sort((a, b) => a.unitsPerPixel - b.unitsPerPixel);
     found.push(...seen.map(({ tile }) => tile));
     level = seen
-      .filter(({ bounds, unitsPerPixel }) => bounds.size / TILE_PIXELS > unitsPerPixel)
+      .filter(({ bounds, unitsPerPixel }) => bounds.size / grid.pixels > unitsPerPixel)
       .flatMap(({ tile: { z, x, y } }) =>
         [0, 1].flatMap((j) => [0, 1].map((i) => ({ z: z + 1, x: x * 2 + i, y: y * 2 + j }))),
       );
@@ -88,7 +103,7 @@ export function tilesNear(view: GroundView, set: TileSet, level: number, farthes
   for (let y = range.y0; y <= range.y1; y++)
     for (let x = range.x0; x <= range.x1; x++) {
       const tile = { z: level, x, y };
-      const bounds = tileBounds(tile);
+      const bounds = tileBounds(tile, set.grid);
       const distance = view.unitsPerPixel(bounds);
       if (distance < farthest && view.isVisible(bounds)) near.push({ tile, distance });
     }

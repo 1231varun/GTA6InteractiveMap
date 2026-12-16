@@ -15,7 +15,7 @@ import { TILE_SCALE, tileFrame } from '../../application/base-maps';
 import type { FootprintReader } from '../../application/ports';
 import type { Footprint } from '../../domain/footprints';
 import type { Vec2 } from '../../domain/geometry';
-import { TILE_PIXELS, tileBounds, tileKey, tilesNear, type GroundView, type TileAddress, type TileSet } from '../../domain/tiles'; // prettier-ignore
+import { FAN_GRID, tileBounds, tileKey, tilesNear, type GroundView, type TileAddress, type TileSet } from '../../domain/tiles'; // prettier-ignore
 import { FOG, NOISE, SKY } from './shaders';
 import type { SharedUniforms } from './uniforms';
 
@@ -67,7 +67,7 @@ const steadyRandom = (x: number, y: number) => {
 /** Turns outlines on a tile into solid buildings. */
 export function raise(footprints: Footprint[], tile: TileAddress, guess: HeightGuess): BufferGeometry {
   const { corner, size } = tileBounds(tile);
-  const perPixel = size / TILE_PIXELS;
+  const perPixel = size / FAN_GRID.pixels;
   const [position, normal, wall, index]: number[][] = [[], [], [], []];
   const add = (x: number, y: number, z: number, n: readonly number[], w: readonly number[]) => {
     position.push(x, y, z);

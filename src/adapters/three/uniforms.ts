@@ -63,8 +63,12 @@ function bakeTextures(land: Landform) {
 
 export type Uniforms = Record<string, IUniform>;
 
-export function createUniforms(land: Landform) {
-  const { field, lines, cover, urban } = bakeTextures(land);
+/** The drawn land needs textures of its own. The measured land brings them with it. */
+export function createUniforms(land?: Landform) {
+  const blank = () => smooth(new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat));
+  const { field, lines, cover, urban } = land
+    ? bakeTextures(land)
+    : { field: blank(), lines: blank(), cover: blank(), urban: blank() };
   const shared = {
     uField: { value: field },
     uLines: { value: lines },
@@ -97,10 +101,10 @@ export function applyLight(uniforms: SharedUniforms, light: Light) {
 }
 
 /** Declarations every material starts with. */
-export function shaderHeader(quality: Quality, land: Landform) {
+export function shaderHeader(quality: Quality, cell: number) {
   const colors = COLOR_KEYS.filter((k) => k !== 'fog').map((k) => `uniform vec3 c_${k};`);
   return [
-    `#define TEXEL ${(land.grid.cell * 0.8).toFixed(3)}`,
+    `#define TEXEL ${(cell * 0.8).toFixed(3)}`,
     `#define OCT ${quality.waveLayers}`,
     quality.high ? '#define RICH' : '',
     'uniform float uT,uPx,uNight,uFogK,uFocus,uPlain; uniform vec3 uDir,uFogC; uniform vec2 uFogR;',

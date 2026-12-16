@@ -9,44 +9,40 @@ import type {
   ScreenPoint,
   TimeOfDay,
 } from '../../application/ports';
-import type { InteriorSite } from '../../domain/interiors';
-import type { Landform } from '../../domain/landform';
 import type { Pin } from '../../domain/pins';
-import type { Places } from '../../domain/places';
 import type { Projection } from '../../domain/projection';
 import { guessHeight } from '../../domain/skyline';
 import type { TileAddress, TileSet } from '../../domain/tiles';
 import { CameraGroundView } from './camera-ground-view';
 import { CameraRig, type Stage } from './camera-rig';
-import { createCity } from './city';
-import { createCountryside } from './countryside';
 import { Finish } from './finish';
-import { createGround } from './ground';
 import { ImageLayer, type Extent } from './image-layer';
+import { createDrawnScene, type DrawnWorld } from './drawn-scene';
+import type { MapScene } from './map-scene';
 import { createMaterials } from './materials';
+import { createMeasuredScene, type MeasuredWorld } from './measured-scene';
+import { PaceKeeper } from './pace-keeper';
 import { BACKDROP, COLOR_KEYS, displayColor, lightFor } from './palette';
 import type { Quality } from './quality';
-import { createScenery } from './scenery';
 import { createSky } from './sky';
 import { TileBuildings } from './tile-buildings';
 import { TileLayer } from './tile-layer';
-import { createTraffic } from './traffic';
 import { applyLight, createUniforms, shaderHeader } from './uniforms';
-import { createVegetation } from './vegetation';
 
-interface World {
-  land: Landform;
-  places: Places;
-  projection: Projection;
-  sites: InteriorSite[];
-  taken: ReadonlySet<string>;
-  footprints: FootprintReader;
-}
+/** Either the drawn world or the measured one, with what both need. */
+export type World = { footprints: FootprintReader; projection: Projection } & (
+  ({ kind: 'drawn' } & DrawnWorld) | ({ kind: 'measured' } & MeasuredWorld)
+);
 
 const DRAWN: Stage = {
   limits: { x0: 40, x1: 930, y0: -110, y1: 1230 },
   minDistance: 12,
   home: { x: 500, y: 545, tiltedY: 620, width: 840, height: 1350 },
+};
+const MEASURED: Stage = {
+  limits: { x0: 60, x1: 970, y0: -130, y1: 1180 },
+  minDistance: 4,
+  home: { x: 512, y: 525, tiltedY: 560, width: 880, height: 1310 },
 };
 /** The part of the tile grid that holds the state. */
 const TILES: Stage = {
@@ -65,8 +61,6 @@ const imageStage = ({ x0, x1, y0, y1 }: Extent): Stage => {
 
 /** How much of the tiles' own colour is left when they're softened. */
 const SOFT_COLOR = 0.38;
-/** Frames slower than this count against the sharpness. */
-const SLOW_FRAME = 0.027;
 const IDLE_FRAME = 0.045;
 
 /** Draws everything with three.js. */
@@ -76,14 +70,8 @@ export class ThreeMapRenderer implements MapRenderer {
   private readonly scene = new Scene();
   private readonly rig: CameraRig;
   private readonly uniforms;
-  private readonly materials;
-  private readonly ground;
   private readonly sky;
-  private readonly city;
-  private readonly countryside;
-  private readonly vegetation;
-  private readonly scenery;
-  private readonly traffic;
+  private readonly own: MapScene;
   private readonly images: ImageLayer;
   private readonly tiles: TileLayer;
   private readonly tileBuildings: TileBuildings;
@@ -103,15 +91,15 @@ export class ThreeMapRenderer implements MapRenderer {
   private afterFrame: () => void = () => {};
   private last = performance.now();
   private quietFrames = 0;
-  private slowFrames = 0;
+  private readonly pace = new PaceKeeper(() => this.lowerQuality());
   private sharpness: number;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly world: World,
-    private readonly quality: Quality,
+    quality: Quality,
   ) {
-    const { land, places, projection, sites, taken, footprints } = world;
+    const { land, projection, footprints } = world;
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: true,
@@ -121,28 +109,19 @@ export class ThreeMapRenderer implements MapRenderer {
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.maxTexture = this.renderer.capabilities.maxTextureSize;
     this.sharpness = quality.sharpness;
-    this.rig = new CameraRig(DRAWN, (x, y) => this.heightAt(x, y));
-    this.uniforms = createUniforms(land);
-    const header = shaderHeader(quality, land);
-    this.materials = createMaterials(this.uniforms, header);
-    this.ground = createGround(land, quality.terrainStep, this.materials.scenicGround);
+    this.rig = new CameraRig(this.ownStage, (x, y) => this.heightAt(x, y));
+    const drawn = world.kind === 'drawn' ? world : null;
+    this.uniforms = createUniforms(drawn?.land);
+    const header = shaderHeader(quality, drawn?.land.grid.cell ?? 1);
+    const materials = createMaterials(this.uniforms, header);
     this.sky = createSky(this.uniforms, header);
-    this.city = createCity(land, sites, taken, this.materials);
-    this.countryside = createCountryside(land, sites, this.materials);
-    this.vegetation = createVegetation(land, quality, this.materials);
-    this.scenery = createScenery(land, places, projection, this.materials);
-    this.traffic = createTraffic(land, quality.cars, this.materials);
-    this.scene.add(
-      this.sky,
-      this.ground.group,
-      this.city.group,
-      this.countryside.group,
-      this.vegetation.group,
-      this.scenery,
-      this.traffic.mesh,
-    );
-    this.images = new ImageLayer(this.scene);
     const wake = () => this.wake();
+    this.own =
+      world.kind === 'drawn'
+        ? createDrawnScene(world, quality, materials)
+        : createMeasuredScene(world, quality, materials, this.uniforms, header, wake);
+    this.scene.add(this.sky, ...this.own.parts, this.own.trees);
+    this.images = new ImageLayer(this.scene);
     this.tiles = new TileLayer(this.scene, this.uniforms, header, wake);
     this.tileBuildings = new TileBuildings(
       this.scene,
@@ -154,6 +133,10 @@ export class ThreeMapRenderer implements MapRenderer {
     );
     if (quality.high) this.finish = new Finish(this.renderer, this.scene, this.rig.camera);
     this.applyLight();
+  }
+
+  private get ownStage() {
+    return this.world.kind === 'drawn' ? DRAWN : MEASURED;
   }
 
   /* ── Reading the view ── */
@@ -245,7 +228,7 @@ export class ThreeMapRenderer implements MapRenderer {
     if (style === this.style) return;
     this.style = style;
     const scenic = style === 'scenic';
-    this.ground.use(scenic ? this.materials.scenicGround : this.materials.streetsGround);
+    this.own.setStyle(scenic);
     this.useLight();
   }
   setFocus(on: boolean) {
@@ -259,7 +242,7 @@ export class ThreeMapRenderer implements MapRenderer {
   showDrawn() {
     this.images.clear();
     this.clearTiles();
-    this.useBase('drawn', DRAWN);
+    this.useBase('drawn', this.ownStage);
   }
   showImage(image: DecodedImage) {
     this.clearTiles();
@@ -282,14 +265,7 @@ export class ThreeMapRenderer implements MapRenderer {
     this.rig.stage = stage;
     this.rig.clampGoal();
     const drawn = base === 'drawn';
-    for (const object of [
-      this.ground.group,
-      this.city.group,
-      this.countryside.group,
-      this.scenery,
-      this.traffic.mesh,
-    ])
-      object.visible = drawn;
+    for (const part of this.own.parts) part.visible = drawn;
     this.useLight();
   }
   /** Tiles are always lit like the scenic map. The plain street style is only for our own. */
@@ -299,7 +275,7 @@ export class ThreeMapRenderer implements MapRenderer {
   private useLight() {
     const scenic = this.lightStyle === 'scenic';
     this.uniforms.uPlain.value = scenic ? 0 : 1;
-    this.vegetation.group.visible = scenic && this.base === 'drawn';
+    this.own.trees.visible = scenic && this.base === 'drawn';
     this.sky.visible = scenic && this.base !== 'image';
     this.light = this.target = lightFor(this.lightStyle, this.time);
     this.fading = 0;
@@ -361,7 +337,7 @@ export class ThreeMapRenderer implements MapRenderer {
     if (this.finish && this.base === 'drawn' && this.style === 'scenic')
       this.finish.render(this.uniforms.uNight.value);
     else this.renderer.render(this.scene, this.rig.camera);
-    if (moving && this.quietFrames === 0) this.adaptTo(elapsed);
+    if (moving && this.quietFrames === 0) this.pace.note(elapsed);
     this.afterFrame();
   }
 
@@ -395,27 +371,30 @@ export class ThreeMapRenderer implements MapRenderer {
       return;
     }
     if (this.base !== 'drawn') return;
-    const scenic = this.style === 'scenic';
-    const eye = rig.camera.position;
-    const shadows = rig.pixel < 0.5 && rig.view.rise > 0.2;
-    this.city.update(eye, this.quality.detailRange, shadows);
-    this.countryside.update(eye, shadows);
-    this.traffic.mesh.visible = scenic && rig.pixel < 0.3;
-    if (this.traffic.mesh.visible) this.traffic.move(seconds);
-    if (!scenic) return;
-    this.vegetation.update(eye);
+    const isScenic = this.style === 'scenic';
+    this.own.update({
+      renderer: this.renderer,
+      camera: rig.camera,
+      at: rig.view,
+      pixel: rig.pixel,
+      isScenic,
+      hasShadows: rig.pixel < 0.5 && rig.view.rise > 0.2,
+      seconds,
+    });
+    if (!isScenic) return;
     this.sky.visible = rig.view.p > 0.7;
   }
 
-  /** If the device can't keep up, give up some polish, then some sharpness. */
-  private adaptTo(elapsed: number) {
-    this.slowFrames =
-      elapsed > SLOW_FRAME && elapsed < 0.5 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.25);
-    if (this.slowFrames < 18) return;
-    this.slowFrames = 0;
-    if (this.finish) this.finish = null;
-    else if (this.sharpness > 1) this.sharpness = Math.max(1, this.sharpness * 0.8);
-    else return;
+  /** Gives up some polish first, then some sharpness. */
+  private lowerQuality() {
+    const { finish, sharpness } = this;
+    if (finish) this.finish = null;
+    else if (sharpness > 1) this.sharpness = Math.max(1, sharpness * 0.8);
+    else return null;
     this.resize();
+    return () => {
+      [this.finish, this.sharpness] = [finish, sharpness];
+      this.resize();
+    };
   }
 }

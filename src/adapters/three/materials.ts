@@ -1,6 +1,14 @@
-import { DoubleSide, LessDepth, ShaderMaterial } from 'three';
+import { DoubleSide, LessDepth, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial } from 'three';
 import { FOG, GROUND_VERTEX, NOISE, SCENIC_GROUND, SKY, STREETS_GROUND } from './shaders';
 import type { SharedUniforms } from './uniforms';
+
+/** Overlapping shadows are no darker than one. */
+export const ONCE = {
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: NotEqualStencilFunc,
+  stencilZPass: ReplaceStencilOp,
+} as const;
 
 /** Instances grow out of the ground as the view tilts: uRise goes from 0 to 1. */
 const RISE = /* glsl */ `
@@ -54,23 +62,23 @@ export function createMaterials(uniforms: SharedUniforms, header: string) {
   });
 
   /* Trees, cars and landmarks: plain painted shapes. Trees sway a little. */
-  const prop = (instanced: boolean, sway = false) =>
+  const prop = (instanced: boolean, { sway = false, glows = true, onlyWhite = false } = {}) =>
     new ShaderMaterial({
       uniforms,
       vertexColors: true,
       side: DoubleSide,
-      vertexShader: /* glsl */ `uniform float uRise,uT; varying vec3 vP,vNn,vC; ${instanced ? RISE : ''}
+      vertexShader: /* glsl */ `attribute float kind; uniform float uRise,uT; varying vec3 vP,vNn,vC; varying float vK; ${instanced ? RISE : ''}
         void main(){ ${
           instanced
-            ? `float b; vec4 w=placed(b); vNn=turned(normal); vC=color*instanceColor;
+            ? `float b; vec4 w=placed(b); vNn=turned(normal); vC=${onlyWhite ? 'kind>.5||min(color.r,min(color.g,color.b))<.985?color:instanceColor' : 'kind>.5?color:color*instanceColor'};
                ${sway ? 'float h=w.y-b; w.xz+=vec2(sin(uT*1.1+w.x*.35+w.z*.2),cos(uT*.9+w.z*.3))*h*h*.011;' : ''}`
             : 'vec4 w=vec4(position,1.); w.y=mix(min(w.y,.9),w.y,uRise); vNn=normal; vC=color;'
         }
-        vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC; ${NOISE} ${FOG} ${PLAIN}
+        vK=kind; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC; varying float vK; ${NOISE} ${FOG} ${PLAIN}
         void main(){ vec3 n=normalize(vNn); if(!gl_FrontFacing&&abs(n.y)<.9) n=-n;
           float through=${sway ? 'pow(max(0.,dot(normalize(vP-cameraPosition),uDir)),3.)*.35' : '0.'};
-          vec3 L=(c_amb*(.62+.28*n.y)+c_sun*(max(0.,dot(n,uDir))*.72+through))*(1.-uNight*.42); gl_FragColor=vec4(haze(plain(vC*L*1.12,n,vC,.35),vP),1.); }`,
+          vec3 L=(c_amb*(.62+.28*n.y)+c_sun*(max(0.,dot(n,uDir))*.72+through))*(1.-uNight*.42); vec3 c=vC*L*1.12; ${glows ? 'if(vK>.5) c=mix(c,vC*1.35,uNight);' : ''} gl_FragColor=vec4(haze(plain(c,n,vC,.35),vP),1.); }`,
     });
 
   /* Each building again, pressed flat onto the ground away from the sun. */
@@ -84,6 +92,11 @@ export function createMaterials(uniforms: SharedUniforms, header: string) {
       void main(){ float far=smoothstep(uFogR.x,uFogR.y,distance(cameraPosition,vP))*uFogK; gl_FragColor=vec4(.05,.06,.14,.32*(1.-uNight*.6)*(1.-far)*(1.-uPlain*.7)); }`,
   });
 
+  /* The same for trees: softer, and no darker where several overlap. */
+  const treeShadow = shadow.clone();
+  treeShadow.uniforms = uniforms;
+  Object.assign(treeShadow, ONCE, { depthWrite: false });
+
   return {
     scenicGround: ground(SCENIC_GROUND),
     streetsGround: ground(STREETS_GROUND),
@@ -91,8 +104,13 @@ export function createMaterials(uniforms: SharedUniforms, header: string) {
     interior,
     prop: prop(false),
     car: prop(true),
-    tree: prop(true, true),
+    /** Only the white parts take the paint, so windows, wheels and sails keep their own colour. */
+    painted: prop(true, { onlyWhite: true }),
+    /** The same for parked vehicles, whose lights are off. */
+    still: prop(true, { onlyWhite: true, glows: false }),
+    tree: prop(true, { sway: true }),
     shadow,
+    treeShadow,
   };
 }
 export type Materials = ReturnType<typeof createMaterials>;

@@ -11,6 +11,8 @@ export interface Place {
   info: string;
   /** The same spot in game coordinates, used to fit imported positions. */
   g?: Vec2;
+  /** Where the name belongs on a map drawn to scale, for areas with no exact spot. */
+  label?: Vec2;
   /** Radius of the built-up area. */
   u?: number;
   /** How tall its buildings get. */

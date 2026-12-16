@@ -1,4 +1,5 @@
 import type { AlignmentPoint } from '../domain/alignment';
+import type { Survey } from '../domain/surveyed-land';
 import type { Vec2 } from '../domain/geometry';
 import type { Footprint } from '../domain/footprints';
 import type { SheetPlacement } from '../domain/frames';
@@ -88,8 +89,15 @@ export interface PhotoPair {
 
 /** Map tiles and photos stored on this computer. Empty when there are none. */
 export interface LocalMapLibrary {
-  load(): Promise<{ tileSets: TileSet[]; photos: PhotoPair[] }>;
+  load(): Promise<{ tileSets: TileSet[]; photos: PhotoPair[]; hasSurvey: boolean }>;
   tileUrl(set: TileSet, tile: TileAddress, withPatches: boolean): string;
+}
+
+/** The measured land, when it's available. */
+export interface SurveySource {
+  load(): Promise<Survey | null>;
+  /** One sharper picture of the ground, or null if it can't be had. */
+  tile(level: string, key: string): Promise<Uint8Array | null>;
 }
 
 /** Finds the buildings drawn on a map tile. */

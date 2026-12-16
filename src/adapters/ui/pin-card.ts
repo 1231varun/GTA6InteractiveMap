@@ -22,7 +22,9 @@ function photos({ photos: list }: Pin) {
 function sources(pin: Pin) {
   const keys = [
     ...pin.sources,
-    ...(pin.game && !pin.imported && pin.cat !== 'mine' && !pin.photos ? [IMPORT_SOURCE] : []),
+    ...(pin.game && !pin.approximate && !pin.imported && pin.cat !== 'mine' && !pin.photos
+      ? [IMPORT_SOURCE]
+      : []),
   ];
   if (!keys.length) return '';
   const count = pin.sources.length;

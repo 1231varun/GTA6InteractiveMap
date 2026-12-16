@@ -1,4 +1,4 @@
-import type { Landform } from './landform';
+import type { Land } from './landform';
 import type { Pin } from './pins';
 
 /** Kinds of place you can walk into. Chosen by type; no official list exists. */
@@ -50,7 +50,7 @@ export const LOTS = [-LOT_OFFSET, LOT_OFFSET].flatMap((a) =>
 export const lotKey = (x: number, y: number) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
 
 /** Gives each enterable place its own lot, as close as possible to its position. Moves the pins to match. */
-export function placeInteriors(landform: Landform, pins: readonly Pin[]) {
+export function placeInteriors(landform: Land, pins: readonly Pin[]) {
   const taken = new Set<string>();
   const sites: InteriorSite[] = [];
   const isClear = (x: number, y: number) =>

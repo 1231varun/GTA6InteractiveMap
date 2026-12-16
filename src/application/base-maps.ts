@@ -65,6 +65,18 @@ export class BaseMaps {
   get hasPatches() {
     return !!this.tileSet?.patches.size;
   }
+  /** Fan maps have names drawn on them already. */
+  get needsNames() {
+    return this.isDrawn || !!this.tileSet?.isGameMap;
+  }
+  /** Fan maps can be glaring, so their colours can be turned down. */
+  get canSoften() {
+    return !!this.tileSet && !this.tileSet.isGameMap;
+  }
+  /** Who owns the picture on show, if it isn't ours. */
+  get credit() {
+    return this.tileSet?.credit ?? '';
+  }
   private get tileSet() {
     const { base } = this.deps.guide.settings;
     return this.tileSets.find((s) => TILE_PREFIX + s.id === base);
@@ -169,7 +181,7 @@ export class BaseMaps {
   private drawTiles(set: TileSet) {
     const { guide, renderer, library } = this.deps;
     const { patches, soft } = guide.settings;
-    renderer.setSoft(soft);
+    renderer.setSoft(soft && !set.isGameMap);
     renderer.showTiles(set, (tile) => library.tileUrl(set, tile, patches));
   }
 

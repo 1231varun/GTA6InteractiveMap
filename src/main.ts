@@ -7,8 +7,9 @@ import { OfflineCopy } from './adapters/offline/offline-copy';
 import { IndexedDbImages } from './adapters/storage/indexed-db-images';
 import { LocalStorageState } from './adapters/storage/local-storage-state';
 import { HostedPageSync } from './adapters/sync/hosted-page-sync';
+import { SurveyFiles } from './adapters/survey/survey-files';
 import { detectQuality } from './adapters/three/quality';
-import { ThreeMapRenderer } from './adapters/three/three-map-renderer';
+import { ThreeMapRenderer, type World } from './adapters/three/three-map-renderer';
 import { DevServerMapLibrary } from './adapters/tiles/local-map-library';
 import { WorkerFootprintReader } from './adapters/tiles/worker-footprint-reader';
 import { App } from './adapters/ui/app';
@@ -23,6 +24,7 @@ import { PHOTO_SPOTS } from './data/photo-spots';
 import { REGIONS } from './data/regions';
 import { BUILDING_SHADES } from './data/tile-authors';
 import type { Pin } from './domain/pins';
+import { buildSurveyedWorld } from './surveyed-world';
 import { buildWorldWithInteriors, categoryNames, places, projection } from './guide-data';
 
 /* The one place that knows every layer. Everything is created here and handed its dependencies. */
@@ -34,13 +36,19 @@ async function start() {
   await welcome.appear();
   const quality = detectQuality();
   const library = new DevServerMapLibrary(BUILDING_SHADES);
-  const { tileSets, photos } = await library.load();
-  const world = buildWorldWithInteriors(quality.fieldDetail);
+  const { tileSets, photos, hasSurvey } = await library.load();
+  const source = new SurveyFiles('local-map/survey');
+  const survey = hasSurvey ? await source.load() : null;
+  const measured = survey && buildSurveyedWorld(survey);
+  const drawn = measured ? null : buildWorldWithInteriors(quality.fieldDetail);
+  const world: World = measured
+    ? { kind: 'measured', ...measured, source, footprints: new WorkerFootprintReader() }
+    : { kind: 'drawn', ...drawn!, places, projection, footprints: new WorkerFootprintReader() };
 
   const photoPins = PHOTO_SPOTS.flatMap(({ id, name, place, game, info }): Pin[] => {
     const pair = photos.find((p) => p.id === id);
     if (!pair) return [];
-    const [x, y] = world.land.ashore(...projection.toMap(game));
+    const [x, y] = world.land.ashore(...world.projection.toMap(game));
     return [
       {
         id: `photo-${id}`,
@@ -60,11 +68,7 @@ async function start() {
 
   let renderer: MapRenderer;
   try {
-    renderer = new ThreeMapRenderer(
-      $<HTMLCanvasElement>('#gl'),
-      { ...world, places, projection, footprints: new WorkerFootprintReader() },
-      quality,
-    );
+    renderer = new ThreeMapRenderer($<HTMLCanvasElement>('#gl'), world, quality);
   } catch (error) {
     welcome.fail(
       'The map itself needs 3D graphics, which are switched off in this browser. Turn on hardware acceleration in its settings and reload, or read the guides below.',
@@ -76,11 +80,12 @@ async function start() {
   const toast = new Toast();
   const clock = { now: () => Date.now() };
   const guide = new Guide({
-    pins: [...world.pins, ...photoPins],
-    places,
+    pins: [...(measured ?? drawn!).pins, ...photoPins],
+    places: measured?.places ?? places,
     regions: REGIONS,
     categoryNames,
     projection,
+    drawnFrame: measured?.projection,
     repository: new LocalStorageState(),
     sync: new HostedPageSync(),
     clock,
