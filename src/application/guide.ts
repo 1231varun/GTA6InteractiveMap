@@ -84,6 +84,10 @@ export class Guide {
   get pins(): Pin[] {
     return [...this.deps.pins, ...this.own];
   }
+  /** Names the map that's showing, so a saved position is never used on a map with another shape. */
+  get mapName(): string {
+    return this.settings.base || (this.deps.drawnFrame ? 'leonida' : '');
+  }
   get synced() {
     return this.deps.sync.active;
   }

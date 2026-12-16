@@ -11,14 +11,14 @@ const forbid = (files, patterns, message) => ({
 });
 
 export default ts.config(
-  { ignores: ['dist', 'node_modules', 'tiles', 'photos'] },
+  { ignores: ['dist', 'node_modules', 'tiles', 'photos', 'public'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   prettier,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   {
     files: ['tools/service-worker.js'],
-    languageOptions: { globals: { ...globals.serviceworker, __FILES__: 'readonly' } },
+    languageOptions: { globals: { ...globals.serviceworker, __FILES__: 'readonly', __MAP__: 'readonly' } },
   },
   {
     // Passing a method around on its own loses its object, which only fails once someone clicks it.

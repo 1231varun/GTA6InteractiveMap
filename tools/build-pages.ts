@@ -2,11 +2,12 @@
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildGuidePages } from '../src/adapters/pages/guide-pages';
-import { buildWorld, places } from '../src/guide-data';
+import { buildGuideWorld } from './guide-world';
 import { readLicences } from './licences';
 
 const out = new URL('../dist/', import.meta.url).pathname;
-const files = buildGuidePages(buildWorld().pins, places, readLicences());
+const { pins, places } = buildGuideWorld();
+const files = buildGuidePages(pins, places, readLicences());
 for (const { path, content } of files) {
   const file = join(decodeURIComponent(out), path);
   mkdirSync(dirname(file), { recursive: true });

@@ -1,17 +1,15 @@
 import type { LocalFiles, PhotoPair } from '../../application/ports';
 
-/** What tools/vite-local-files.ts reports about the photos/ and survey/ folders. */
+/** What tools/vite-local-files.ts reports about the photos/ folder. */
 export interface LocalManifest {
   photos: PhotoPair[];
-  /** Whether the survey/ folder is there. */
-  hasSurvey: boolean;
 }
 
 /** The dev server drops out for a moment when it restarts. */
 const RETRY_AFTER = [300, 900];
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Finds the photos and the measured land kept beside the project. None when the app isn't running from there. */
+/** Finds the photos kept beside the project. None when the app isn't running from there. */
 export class DevServerFiles implements LocalFiles {
   constructor(private readonly root: string) {}
 
@@ -21,7 +19,7 @@ export class DevServerFiles implements LocalFiles {
       if (!response.ok) throw new Error('none');
       return (await response.json()) as LocalManifest;
     } catch {
-      return { photos: [], hasSurvey: false };
+      return { photos: [] };
     }
   }
   /** A clear "not found" is an answer. Only a server that isn't there is worth asking again. */

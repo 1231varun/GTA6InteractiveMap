@@ -2,7 +2,7 @@
 
 ## The drawn map
 
-The coastline, terrain, roads, buildings and icons are original to this project. It's a schematic, not a copy of the game's map. Farms, streams, back roads and other country scenery are made up to fill the land, so they don't mark real places in the game. Place names and their rough layout come from published guides.
+This is the spare map, shown only when the [measured land](#the-measured-land) can't be loaded. The coastline, terrain, roads, buildings and icons are original to this project. It's a schematic, not a copy of the game's map. Farms, streams, back roads and other country scenery are made up to fill the land, so they don't mark real places in the game. Place names and their rough layout come from published guides.
 
 ## Pins
 
@@ -35,7 +35,7 @@ The folder is in `.gitignore` and never goes into a build, because the pictures 
 
 ## The measured land
 
-If a `survey/` folder sits in the project root, the Scenic and Streets maps use the state's real shape instead of Afterglow's invented one. Every pin with game coordinates then sits exactly where it does in the game.
+The Scenic and Streets maps use the state's real shape, so every pin with game coordinates sits exactly where it does in the game. The measurements are in `public/survey/` and are part of the published site.
 
 `tools/survey/` makes that folder in two steps. The first fetches two levels of a map kept in a [PMTiles](https://github.com/protomaps/PMTiles) file (macOS only). Describe it in `tiles/<id>.json`:
 
@@ -64,4 +64,6 @@ It takes about twelve minutes. Add `--buildings` or `--hills` to redo only those
 
 Heights are known for a few hundred roofs, where a marker stands on top. Other buildings get an estimate from those around them.
 
-The `tiles/` and `survey/` folders are in `.gitignore` and never go into a build, because the shapes were measured from the game's own map. Decide for yourself before you publish them.
+The shapes were measured from the game's own map, which belongs to Rockstar Games and Take-Two, using the tiles of [GTAVIMap](https://jeanropke.github.io/GTAVIMap/). Publishing them was a deliberate choice by the owner of this repository. If a rights holder objects, revert the commit that added `public/survey/`, and the site goes back to the drawn map. The old files stay in the repository's history until that's rewritten.
+
+The `tiles/` folder, with any pictures of the game's map, stays in `.gitignore` and never goes into a build.

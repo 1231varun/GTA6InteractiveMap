@@ -21,8 +21,8 @@ export class SavedView {
   }
   private write() {
     const { x, z, d } = this.renderer.goal;
-    const { settings } = this.guide;
-    settings.view = [x, z, d, settings.base];
+    const { settings, mapName } = this.guide;
+    settings.view = [x, z, d, mapName];
     this.guide.save();
     // An open guide has its own step in the browser's history. Changing the address there would undo this on the way back.
     if (isFramed() || isReading()) return;
@@ -31,7 +31,7 @@ export class SavedView {
       history.replaceState(
         null,
         '',
-        `#${[...parts, ...(settings.base ? [encodeURIComponent(settings.base)] : [])].join(',')}`,
+        `#${[...parts, ...(mapName ? [encodeURIComponent(mapName)] : [])].join(',')}`,
       );
     } catch {
       /* not allowed here */
@@ -39,12 +39,17 @@ export class SavedView {
   }
   /** Returns false if there is nothing saved for the current map. */
   restore(snap = false) {
-    const { base, view } = this.guide.settings;
+    const { settings, mapName } = this.guide;
+    const { view } = settings;
     const [x, z, d, where = ''] = location.hash.slice(1).split(',');
     const fromAddress = [x, z, d].map(Number);
     const usable =
-      [x, z, d].every(Boolean) && fromAddress.every(Number.isFinite) && decodeURIComponent(where) === base;
-    const at = usable ? fromAddress : view && (view[3] || '') === base ? view.slice(0, 3).map(Number) : null;
+      [x, z, d].every(Boolean) && fromAddress.every(Number.isFinite) && decodeURIComponent(where) === mapName;
+    const at = usable
+      ? fromAddress
+      : view && (view[3] || '') === mapName
+        ? view.slice(0, 3).map(Number)
+        : null;
     if (!at?.every(Number.isFinite)) return false;
     this.renderer[snap ? 'jump' : 'fly']({ x: at[0], z: at[1], d: at[2] });
     return true;

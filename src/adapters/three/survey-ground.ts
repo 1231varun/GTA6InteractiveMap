@@ -33,6 +33,27 @@ function texture(data: Uint8Array, width: number, height: number, hasMipmaps = f
   return t;
 }
 
+/** Lets go of a picture once the graphics card has it. Phones run short of memory otherwise. */
+function keepPictureOnCard(t: DataTexture) {
+  t.onUpdate = () => {
+    t.source.data = { width: t.image.width, height: t.image.height, data: null };
+    t.onUpdate = null;
+  };
+  return t;
+}
+/** An empty picture that only ever exists on the graphics card. */
+function emptyPicture(size: number) {
+  const t = new DataTexture(null, size, size, RGBAFormat);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.source.dataReady = false;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** How long to leave a tile that didn't arrive, in milliseconds. */
+const TRY_AGAIN_AFTER = 10_000;
+
 /** One level of sharper detail, kept around wherever the camera is looking. */
 class Window {
   readonly uniforms: Record<string, { value: unknown }>;
@@ -41,7 +62,8 @@ class Window {
   private readonly slots: string[] = new Array<string>(ACROSS * ACROSS).fill('');
   private readonly wanted = new Vector4();
   private readonly known: ReadonlySet<string>;
-  private readonly missing = new Set<string>();
+  /** Tiles that didn't arrive, and when to ask for them again. */
+  private readonly missing = new Map<string, number>();
   private static readonly sea = new Uint8Array(TILE * TILE * 4);
   private readonly loading = new Set<string>();
   private arrived: { key: string; halves: [Uint8Array, Uint8Array] }[] = [];
@@ -59,11 +81,7 @@ class Window {
     const size = ACROSS * TILE;
     this.tile = level.cell * TILE * scale;
     this.known = new Set(level.tiles);
-    this.pictures = [0, 1].map(() => {
-      const t = texture(new Uint8Array(size * size * 4), size, size);
-      t.wrapS = t.wrapT = RepeatWrapping;
-      return t;
-    }) as [DataTexture, DataTexture];
+    this.pictures = [emptyPicture(size), emptyPicture(size)];
     this.ready.magFilter = this.ready.minFilter = NearestFilter;
     this.ready.wrapS = this.ready.wrapT = RepeatWrapping;
     this.ready.needsUpdate = true;
@@ -101,7 +119,7 @@ class Window {
           this.arrived.push({ key, halves: [Window.sea, Window.sea] });
           continue;
         }
-        if (this.missing.has(key)) continue;
+        if ((this.missing.get(key) ?? 0) > performance.now()) continue;
         near.push({ key, far: Math.hypot(i + 0.5 - ci, j + 0.5 - cj) });
       }
     near.sort((a, b) => a.far - b.far);
@@ -121,7 +139,7 @@ class Window {
     const data = await this.source.tile(this.level.name, key);
     this.loading.delete(key);
     if (data) this.arrived.push({ key, halves: split(data, SURFACE_LAYERS) });
-    else this.missing.add(key);
+    else this.missing.set(key, performance.now() + TRY_AGAIN_AFTER);
     this.onChange();
   }
   private place(renderer: WebGLRenderer, key: string, halves: [Uint8Array, Uint8Array]) {
@@ -286,7 +304,7 @@ export function createSurveyGround(
   const from = new Vector2(x, y);
   const size = new Vector2(info.base.width, info.base.height).multiplyScalar(info.base.cell * land.scale);
   const [baseA, baseB] = split(base, SURFACE_LAYERS).map((half) =>
-    texture(half, info.base.width, info.base.height, true),
+    keepPictureOnCard(texture(half, info.base.width, info.base.height, true)),
   );
   const order = [
     COVER.forest,
@@ -302,7 +320,7 @@ export function createSurveyGround(
   for (let i = 0; i < cover.length; i += COVER_LAYERS)
     order.forEach((layer, k) => (arranged[i + k] = cover[i + layer]));
   const [coverA, coverB] = split(arranged, COVER_LAYERS).map((half) =>
-    texture(half, info.cover.width, info.cover.height, true),
+    keepPictureOnCard(texture(half, info.cover.width, info.cover.height, true)),
   );
   const window = (name: string, level: string) =>
     new Window(

@@ -4,7 +4,6 @@ import type { Connect, Plugin } from 'vite';
 import type { LocalManifest } from '../src/adapters/local/local-files';
 
 const ROOT = '/local-map/';
-const SURVEY = /^survey\/(\w+\/\d+,\d+|\w+)\.(bin|json)$/;
 const PHOTO = /^photos\/\w+,\w+\.(jpg|jpeg|png|webp)$/;
 const PHOTO_TYPES: Record<string, string> = { '.png': 'image/png', '.webp': 'image/webp' };
 /** Photo file endings and what to call them. */
@@ -20,18 +19,15 @@ export function scanLocalFiles(root: string): LocalManifest {
     list.push({ label: PHOTO_KINDS[match[2]], url: `local-map/photos/${encodeURIComponent(file)}` });
     photos.set(match[1], list);
   }
-  return {
-    photos: [...photos].map(([id, list]) => ({ id, photos: list })),
-    hasSurvey: existsSync(join(root, 'survey', 'survey.json')),
-  };
+  return { photos: [...photos].map(([id, list]) => ({ id, photos: list })) };
 }
 
-/** The packaged copy in dist/ can't reach the survey, so its address leads to the real app instead. */
+/** The packaged copy in dist/ is out of date while developing, so its address leads to the real app instead. */
 export const isPackagedCopy = (path: string) => /^\/dist\/?(index\.html)?$/.test(path);
 
 /**
- * Serves the photos/ and survey/ folders while the app runs on this computer.
- * They are never copied into a build.
+ * Serves the photos/ folder while the app runs on this computer.
+ * It is never copied into a build.
  */
 export function localFiles(): Plugin {
   let root = process.cwd();
@@ -44,16 +40,14 @@ export function localFiles(): Plugin {
       response.end(JSON.stringify(scanLocalFiles(root)));
       return;
     }
-    const isSurvey = SURVEY.test(rest);
     const file = join(root, rest);
-    if ((!isSurvey && !PHOTO.test(rest)) || !existsSync(file)) {
+    if (!PHOTO.test(rest) || !existsSync(file)) {
       response.statusCode = 404;
       response.end();
       return;
     }
-    const type = isSurvey ? 'application/octet-stream' : (PHOTO_TYPES[extname(file)] ?? 'image/jpeg');
-    response.setHeader('Content-Type', type);
-    response.setHeader('Cache-Control', isSurvey ? 'no-cache' : 'max-age=3600');
+    response.setHeader('Content-Type', PHOTO_TYPES[extname(file)] ?? 'image/jpeg');
+    response.setHeader('Cache-Control', 'max-age=3600');
     createReadStream(file).pipe(response);
   };
   return {

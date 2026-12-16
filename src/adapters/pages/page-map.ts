@@ -4,7 +4,7 @@ import { esc } from '../ui/dom';
 const n = (value: number) => +value.toFixed(1);
 
 /** public/leonida.webp: our own map from straight above, and the part of it the picture covers. */
-const PICTURE = { x: -70, y: -110, w: 1030, h: 1300 };
+const PICTURE = { x: 10, y: -120, w: 1030, h: 1330 };
 /** How tall the frame may be for its width, so the map never towers over the text beside it. */
 const SHAPE = { flattest: 0.85, tallest: 1.22 };
 const CLOSEST = 190;

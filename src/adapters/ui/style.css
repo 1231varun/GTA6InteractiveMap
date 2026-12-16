@@ -840,6 +840,25 @@ body.drop::after {
   font-weight: 600;
   text-shadow: 0 1px 10px #3a2560;
 }
+#splash progress {
+  appearance: none;
+  width: 180px;
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: #ffffff40;
+}
+#splash progress::-webkit-progress-bar {
+  background: none;
+}
+#splash progress::-webkit-progress-value {
+  background: var(--cream);
+}
+#splash progress::-moz-progress-bar {
+  background: var(--cream);
+}
 #welcome h2 {
   font: 800 clamp(36px, 8vw, 54px) / 0.98 var(--display);
   text-transform: uppercase;

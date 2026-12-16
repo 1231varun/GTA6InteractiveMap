@@ -29,7 +29,7 @@ const onlyBuildings = process.argv.includes('--buildings');
 /** The same for the hills. */
 const onlyHills = process.argv.includes('--hills');
 /** Built beside the current survey, which keeps working until this one is complete. */
-const FINAL = 'survey';
+const FINAL = 'public/survey';
 const OUT = onlyBuildings || onlyHills ? FINAL : 'survey-next';
 const CELL = 1.5;
 /** The whole picture is 64 tiles wide. The state sits in this part of it. */

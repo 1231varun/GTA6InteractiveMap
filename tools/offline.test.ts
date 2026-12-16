@@ -11,19 +11,25 @@ const SITE = [
   file('sitemap.xml', 'xml'),
   file('share.jpg', 'picture'),
   file('404.html', 'missing'),
+  file('survey/base.bin', 'the land'),
+  file('survey/close/1,2.bin', 'one street'),
 ];
 
 type Handler = (event: object) => void;
 let server: Map<string, string>;
 let isOnline: boolean;
+/** What the page itself has already fetched. */
+let browserCache: Set<string>;
 let stores: Map<string, Map<string, Response>>;
 
 /** Runs a worker against a pretend browser and server. */
 function run(source: string) {
   const handlers = new Map<string, Handler>();
-  const fetched = vi.fn(async (input: string | { url: string }) => {
+  const fetched = vi.fn(async (input: string | { url: string }, options?: RequestInit) => {
     if (!isOnline) throw new TypeError('offline');
-    const text = server.get((typeof input === 'string' ? input : input.url).replace(SCOPE, ''));
+    const path = (typeof input === 'string' ? input : input.url).replace(SCOPE, '');
+    const isCached = options?.cache !== 'only-if-cached' || browserCache.has(path);
+    const text = isCached ? server.get(path) : undefined;
     return new Response(text ?? '', { status: text === undefined ? 404 : 200 });
   });
   const caches = {
@@ -53,8 +59,15 @@ function run(source: string) {
   const get = async (url: string, mode = 'navigate') => {
     let answer: Promise<Response> | undefined;
     const request = { url, mode, method: 'GET' };
-    handlers.get('fetch')!({ request, respondWith: (p: Promise<Response>) => (answer = p) });
-    return answer;
+    const later: Promise<unknown>[] = [];
+    handlers.get('fetch')!({
+      request,
+      respondWith: (p: Promise<Response>) => (answer = p),
+      waitUntil: (p: Promise<unknown>) => later.push(p),
+    });
+    const response = await answer;
+    await Promise.all(later);
+    return response;
   };
   return { install: () => wait('install'), activate: () => wait('activate'), get, self };
 }
@@ -63,6 +76,7 @@ const serve = (files: BuiltFile[]) =>
 
 beforeEach(() => {
   isOnline = true;
+  browserCache = new Set();
   stores = new Map();
   serve(SITE);
 });
@@ -115,9 +129,35 @@ describe('the offline copy', () => {
     expect(await (await retry.get(SCOPE))!.text()).toBe('a better map');
   });
 
+  it('keeps the overview of the land once the page has fetched it, and never the tiles', async () => {
+    const land = `${SCOPE}survey/base.bin`;
+    const tile = `${SCOPE}survey/close/1,2.bin`;
+    const worker = run(buildServiceWorker(SITE));
+    await worker.install();
+    expect([...stores.values()][0].has(land)).toBe(false);
+    for (const url of [land, tile]) expect((await worker.get(url, 'cors'))!.status).toBe(200);
+    isOnline = false;
+    expect(await (await worker.get(land, 'cors'))!.text()).toBe('the land');
+    expect((await worker.get(tile, 'cors'))!.status).toBe(504);
+  });
+  it('takes the overview from the browser on the first visit, but only the right version', async () => {
+    const land = `${SCOPE}survey/base.bin`;
+    browserCache.add('survey/base.bin');
+    await run(buildServiceWorker(SITE)).install();
+    expect([...stores.values()][0].has(land)).toBe(true);
+
+    stores.clear();
+    server.set('survey/base.bin', 'an older land');
+    const worker = run(buildServiceWorker(SITE));
+    await worker.install();
+    expect(await (await worker.get(land, 'cors'))!.text()).toBe('an older land');
+    expect([...stores.values()][0].has(land)).toBe(false);
+  });
+
   it('saves only what is useful offline, and makes a new version for any change', () => {
     const source = buildServiceWorker(SITE);
-    for (const path of ['sitemap.xml', 'share.jpg', '404.html']) expect(source).not.toContain(`"${path}"`);
+    for (const path of ['sitemap.xml', 'share.jpg', '404.html', 'survey/close/1,2.bin'])
+      expect(source).not.toContain(`"${path}"`);
     expect(source).not.toMatch(/__\w+__/);
     const version = (files: BuiltFile[]) => /afterglow-(\w+)/.exec(buildServiceWorker(files))![1];
     expect(version(SITE)).toBe(version([...SITE].reverse()));

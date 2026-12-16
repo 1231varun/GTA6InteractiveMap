@@ -324,7 +324,8 @@ ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filt
       body: `<h2>Used on this site</h2><div class="cards">${CREDITS.map((c) => `<article><h3>${link(c)}</h3><p class="soft">By ${esc(c.by)}</p><p>${esc(c.use)}</p><p class="box">${esc(c.terms)}</p></article>`).join('')}</div>
 <h2>Guides we learned from</h2><p>The written entries are in our own words, based on facts from these guides. Each entry names the ones it used.</p>
 <ul class="names">${GUIDE_SOURCES.map((s) => `<li>${link(s)}</li>`).join('')}</ul>
-<h2>Made for Afterglow</h2><p>The drawn map, its terrain and roads, the 3D buildings, the icons, the sunset scene and the written text were made for this project. Nothing was taken from the game's files, and no game screenshots, logos or artwork are used.</p>
+<h2>The shape of Leonida</h2><p>The coastline, hills, roads and building outlines follow the game's own map, which belongs to Rockstar Games and Take-Two Interactive. They were measured from pictures of that map, and only the measurements are kept. The pictures aren't part of this site.</p>
+<h2>Made for Afterglow</h2><p>The way the map looks, the 3D models, the icons, the sunset scene and the written text were made for this project. Nothing was taken from the game's files, and no game screenshots, logos or artwork are used.</p>
 <h2>The game</h2><p>Grand Theft Auto VI, its name, its characters and its places belong to Rockstar Games and Take-Two Interactive. Afterglow is an unofficial fan project. Neither company made, approved or supports it.</p>
 <h2>Something wrong?</h2><p>If your work is here and you'd like the credit changed or the work removed, please <a href="https://github.com/1231varun/GTA6InteractiveMap/issues">open an issue on GitHub</a>.</p>
 ${licences.length ? `<h2>Licences in full</h2>${licences.map(({ name, text }) => `<details><summary>${esc(name)}</summary><pre>${esc(text)}</pre></details>`).join('')}` : ''}`,

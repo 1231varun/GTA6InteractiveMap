@@ -32,7 +32,7 @@ export const CREDITS: Credit[] = [
     name: 'GTAVIMap',
     url: SOURCES[IMPORT_SOURCE][1],
     by: 'jeanropke',
-    use: 'Names, categories, positions and door codes for most of the pins. None of its code, pictures or map images are used.',
+    use: "Names, categories, positions and door codes for most of the pins. The shape of the land was measured from its tiles of the game's map. The tiles themselves and its code aren't used.",
     terms: "The site allows its collected data to be reused, subject to the rights of the game's owners.",
   },
   {

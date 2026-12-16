@@ -35,6 +35,7 @@ export interface Settings {
   /** '' for the drawn map, otherwise the id of a user image. */
   base: string;
   maps: UserImage[];
+  /** Where the camera was: x, y, distance, and the name of the map that was showing. */
   view: [number, number, number, string] | null;
 }
 
@@ -81,14 +82,15 @@ export interface PhotoPair {
   photos: { label: string; url: string }[];
 }
 
-/** Photos and measurements stored on this computer. Empty when there are none. */
+/** Photos stored on this computer. Empty when there are none. */
 export interface LocalFiles {
-  load(): Promise<{ photos: PhotoPair[]; hasSurvey: boolean }>;
+  load(): Promise<{ photos: PhotoPair[] }>;
 }
 
-/** The measured land, when it's available. */
+/** The measured land. Null when it can't be fetched, as in the single-file copy. */
 export interface SurveySource {
-  load(): Promise<Survey | null>;
+  /** Reports how much has arrived, from 0 to 1. */
+  load(onProgress?: (share: number) => void): Promise<Survey | null>;
   /** One sharper picture of the ground, or null if it can't be had. */
   tile(level: string, key: string): Promise<Uint8Array | null>;
 }

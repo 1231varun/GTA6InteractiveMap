@@ -5,16 +5,18 @@ import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
 import { offsetBetween } from '../../domain/compass';
 import type { Pin } from '../../domain/pins';
-import { buildWorld, places } from '../../guide-data';
+import type { Places } from '../../domain/places';
+import { buildGuideWorld } from '../../../tools/guide-world';
 import { readLicences } from '../../../tools/licences';
 import { guideFor, guideForPlace } from '../ui/guide-links';
 import { buildGuidePages, type SiteFile } from './guide-pages';
 
 let pins: Pin[];
+let places: Places;
 let files: SiteFile[];
 let pages: SiteFile[];
 beforeAll(() => {
-  pins = buildWorld(512).pins;
+  ({ pins, places } = buildGuideWorld());
   files = buildGuidePages(pins, places, readLicences());
   pages = files.filter((f) => f.path.endsWith('/index.html'));
 });

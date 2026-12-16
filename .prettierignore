@@ -1,6 +1,7 @@
 dist
 tiles
 photos
+public/survey
 package-lock.json
 src/data/*.json
 src/data/entries.ts

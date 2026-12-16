@@ -44,14 +44,19 @@ export class SurveyedLand implements Land {
   private readonly farShore: Float32Array;
   private readonly farGrid: Grid;
 
+  /** Without the lines and building outlines. They're only needed once, and take up a lot of memory. */
+  readonly survey: Omit<Survey, 'lines' | 'buildings'>;
+
   constructor(
-    readonly survey: Survey,
+    survey: Survey,
     readonly frame: MapFrame,
     /** Map units in a metre. */
     readonly scale: number,
     places: Places,
   ) {
-    const { base, corner } = survey.info;
+    const { info, cover, relief } = survey;
+    this.survey = { info, base: survey.base, cover, relief };
+    const { base, corner } = info;
     [this.left, this.top] = frame.toMap(corner);
     const step = 4;
     this.farGrid = { cell: base.cell * step, width: base.width / step, height: base.height / step };

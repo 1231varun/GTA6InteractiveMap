@@ -20,6 +20,7 @@ const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => set
 export class Welcome {
   private readonly section = $('#welcome');
   private readonly close = $<HTMLButtonElement>('#welcome-close');
+  private readonly progress = $<HTMLProgressElement>('#splash progress');
   private readonly problem = $('#welcome-problem');
   private readonly offline = $('#welcome-offline');
   private readonly installButton = $<HTMLButtonElement>('#welcome-install');
@@ -29,6 +30,11 @@ export class Welcome {
   async appear() {
     // Tabs in the background don't paint at all, so never wait for long.
     await Promise.race([document.fonts.load(LETTERING).then(nextPaint), pause(250)]);
+  }
+  /** How much of the map has arrived, from 0 to 1. */
+  showProgress(share: number) {
+    this.progress.hidden = false;
+    this.progress.value = share;
   }
   /** The map is ready. Let it paint once, then fade into it. */
   finish() {

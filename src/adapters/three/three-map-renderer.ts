@@ -52,6 +52,7 @@ const IDLE_FRAME = 0.045;
 /** Draws everything with three.js. */
 export class ThreeMapRenderer implements MapRenderer {
   readonly maxTexture: number;
+  private readonly world: Pick<World, 'kind' | 'land' | 'sites'>;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly rig: CameraRig;
@@ -79,15 +80,18 @@ export class ThreeMapRenderer implements MapRenderer {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly world: World,
+    world: World,
     quality: Quality,
   ) {
+    // Only what's needed later. The rest of the world is large, and phones are short of memory.
+    this.world = { kind: world.kind, land: world.land, sites: world.sites };
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: true,
       stencil: true,
       powerPreference: 'high-performance',
     });
+    this.startAgainWhenCardForgets();
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.maxTexture = this.renderer.capabilities.maxTextureSize;
     this.sharpness = quality.sharpness;
@@ -108,6 +112,16 @@ export class ThreeMapRenderer implements MapRenderer {
     this.applyLight();
   }
 
+  /**
+   * Phones can wipe the graphics card while the page is in the background. Most shapes only exist there, so
+   * the page loads again, and opens at the same spot. A phone that does it straight away would do so forever.
+   */
+  private startAgainWhenCardForgets() {
+    const started = performance.now();
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      if (performance.now() - started > 20_000) location.reload();
+    });
+  }
   private get ownStage() {
     return this.world.kind === 'drawn' ? DRAWN : MEASURED;
   }

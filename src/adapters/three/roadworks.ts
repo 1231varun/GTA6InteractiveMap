@@ -110,20 +110,21 @@ class Pieces {
 
 const UP: Point = [0, 1, 0];
 
-/** Bridges at their real width, barriers, rails, and everything painted on the roads. */
-export function createRoadworks(land: SurveyedLand, uniforms: SharedUniforms, header: string) {
-  const solid = new Pieces();
-  const acrossAt = (deck: Road['deck'], i: number) => {
-    const [a, b] = [deck[Math.max(0, i - 1)], deck[Math.min(deck.length - 1, i + 1)]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [-(b[1] - a[1]) / length, (b[0] - a[0]) / length] as const;
-  };
-  /** A spot to the side of a road, as far above its deck as asked. */
-  const beside = (deck: Road['deck'], i: number, off: number, lift: number): Point => {
-    const [nx, ny] = acrossAt(deck, i);
-    return [deck[i][0] + nx * off, deck[i][2] + lift, deck[i][1] + ny * off];
-  };
+/** Points straight across a road. */
+const acrossAt = (deck: Road['deck'], i: number) => {
+  const [a, b] = [deck[Math.max(0, i - 1)], deck[Math.min(deck.length - 1, i + 1)]];
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [-(b[1] - a[1]) / length, (b[0] - a[0]) / length] as const;
+};
+/** A spot to the side of a road, as far above its deck as asked. */
+const beside = (deck: Road['deck'], i: number, off: number, lift: number): Point => {
+  const [nx, ny] = acrossAt(deck, i);
+  return [deck[i][0] + nx * off, deck[i][2] + lift, deck[i][1] + ny * off];
+};
 
+/** Bridges, barriers and railway tracks, as one shape. */
+function buildStructures(land: SurveyedLand) {
+  const solid = new Pieces();
   for (const { deck, halfWidth = 0.3, widths, roadClass } of land.bridges) {
     const kind = roadClass === 0 ? HIGHWAY : STREET;
     const half = (i: number) => widths?.[i] ?? halfWidth;
@@ -181,9 +182,11 @@ export function createRoadworks(land: SurveyedLand, uniforms: SharedUniforms, he
         solid.quad(corner(-1, -1), corner(-1, 1), corner(1, -1), corner(1, 1), UP, SLEEPER);
       }
     }
+  return solid.build();
+} // prettier-ignore
 
-  /* ── Paint ── */
-
+/** Every line on the roads and runways, one shape for each block. */
+function buildPaint(land: SurveyedLand) {
   const blocks = new Map<string, Pieces>();
   const isJunction = findJunctions(land.roads);
   land.roads.forEach((road, index) => {
@@ -242,7 +245,11 @@ export function createRoadworks(land: SurveyedLand, uniforms: SharedUniforms, he
     for (const at of [0.8, length - 3]) for (let k = 0; k < 6; k++) for (const side of [-1, 1]) paint(at, at + 2.2, side * (0.16 + k * 0.2) - 0.05, 0.11);
     for (const at of [length * 0.2, length * 0.8 - 2]) for (const side of [-1, 1]) paint(at, at + 2, side * 0.62 - 0.17, 0.34);
   }
+  return [...blocks.values()].map((b) => b.build());
+} // prettier-ignore
 
+/** Bridges at their real width, barriers, rails, and everything painted on the roads. */
+export function createRoadworks(land: SurveyedLand, uniforms: SharedUniforms, header: string) {
   const material = new ShaderMaterial({
     uniforms,
     vertexShader: VERTEX,
@@ -254,9 +261,9 @@ export function createRoadworks(land: SurveyedLand, uniforms: SharedUniforms, he
     polygonOffsetUnits: -8,
   });
   const group = new Group();
-  const structures = new Mesh(solid.build(), material);
+  const structures = new Mesh(buildStructures(land), material);
   structures.frustumCulled = false;
-  const painted = [...blocks.values()].map((b) => new Mesh(b.build(), material));
+  const painted = buildPaint(land).map((shape) => new Mesh(shape, material));
   group.add(structures, ...painted);
   return {
     group,

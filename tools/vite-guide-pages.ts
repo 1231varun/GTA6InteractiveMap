@@ -12,8 +12,8 @@ export function guidePages(): Plugin {
         void (async () => {
           try {
             const pages = await server.ssrLoadModule('/src/adapters/pages/guide-pages.ts');
-            const data = await server.ssrLoadModule('/src/guide-data.ts');
-            const files = pages.buildGuidePages(data.buildWorld(1024).pins, data.places, readLicences()) as {
+            const { pins, places } = (await server.ssrLoadModule('/tools/guide-world.ts')).buildGuideWorld();
+            const files = pages.buildGuidePages(pins, places, readLicences()) as {
               path: string;
               content: string;
             }[];

@@ -53,8 +53,8 @@ Everything between the towns is generated, the same way on every visit:
 
 `main.ts` picks one of two worlds, and both are drawn through the same `MapScene`:
 
-- **Drawn** (`drawn-scene.ts`): the invented landscape. It needs nothing but the code.
-- **Measured** (`measured-scene.ts`): the state's real shape, used when there's a `survey/` folder. `survey-files.ts` reads it, `SurveyedLand` answers questions about it (how high, how far from a road), and `surveyed-world.ts` puts the pins, buildings and street life on it. See [Data sources](data-sources.md#the-measured-land).
+- **Measured** (`measured-scene.ts`): the state's real shape, read from `public/survey/`. This is what everyone normally sees. `survey-files.ts` reads it, `SurveyedLand` answers questions about it (how high, how far from a road), and `surveyed-world.ts` puts the pins, buildings and street life on it. The guide pages use the same world, through `tools/guide-world.ts`. See [Data sources](data-sources.md#the-measured-land).
+- **Drawn** (`drawn-scene.ts`): the invented landscape. It needs nothing but the code, so it steps in when the survey can't be loaded, for example when `dist/index.html` is opened as a file.
 
 ## Reading without leaving the map
 
@@ -66,7 +66,7 @@ From close by, street lamps, windows and headlights are separate lights. From fa
 
 ## Working offline
 
-`tools/service-worker.js` runs in the visitor's browser and answers from the saved copy first. `tools/build-offline.ts` fills in its file list as the last step of a build, so it must run after everything else has been written. `src/adapters/offline` registers it and handles installing. If saving fails, the site carries on as normal.
+`tools/service-worker.js` runs in the visitor's browser and answers from the saved copy first. `tools/build-offline.ts` fills in its file list as the last step of a build, so it must run after everything else has been written. `src/adapters/offline` registers it and handles installing. The overview of the land is added once the page has fetched it anyway, so nobody downloads it twice, and the close-up tiles are left out. If saving fails, the site carries on as normal.
 
 ## Drawing quickly
 

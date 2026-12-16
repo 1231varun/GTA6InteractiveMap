@@ -17,7 +17,7 @@ import { Toast } from './adapters/ui/toast';
 import { Welcome } from './adapters/ui/welcome';
 import { BaseMaps } from './application/base-maps';
 import { Guide } from './application/guide';
-import type { MapRenderer } from './application/ports';
+import type { MapRenderer, PhotoPair } from './application/ports';
 import { LANDMARKS } from './data/landmarks';
 import { PHOTO_SPOTS } from './data/photo-spots';
 import { REGIONS } from './data/regions';
@@ -27,22 +27,9 @@ import { buildWorldWithInteriors, categoryNames, places, projection } from './gu
 
 /* The one place that knows every layer. Everything is created here and handed its dependencies. */
 
-async function start() {
-  const welcome = new Welcome();
-  // Browsers offer this early, so listen before the slow part starts.
-  const installer: InstallPrompt = new InstallPrompt(() => welcome.refreshInstall(installer));
-  await welcome.appear();
-  const quality = detectQuality();
-  const { photos, hasSurvey } = await new DevServerFiles('local-map').load();
-  const source = new SurveyFiles('local-map/survey');
-  const survey = hasSurvey ? await source.load() : null;
-  const measured = survey && buildSurveyedWorld(survey);
-  const drawn = measured ? null : buildWorldWithInteriors(quality.fieldDetail);
-  const world: World = measured
-    ? { kind: 'measured', ...measured, source }
-    : { kind: 'drawn', ...drawn!, places, projection };
-
-  const photoPins = PHOTO_SPOTS.flatMap(({ id, name, place, game, info }): Pin[] => {
+/** Landmark photos kept on this computer, as pins. */
+function pinPhotos(photos: readonly PhotoPair[], world: World): Pin[] {
+  return PHOTO_SPOTS.flatMap(({ id, name, place, game, info }): Pin[] => {
     const pair = photos.find((p) => p.id === id);
     if (!pair) return [];
     const [x, y] = world.land.ashore(...world.projection.toMap(game));
@@ -62,7 +49,26 @@ async function start() {
       },
     ];
   });
+}
 
+async function start() {
+  const welcome = new Welcome();
+  // Browsers offer this early, so listen before the slow part starts.
+  const installer: InstallPrompt = new InstallPrompt(() => welcome.refreshInstall(installer));
+  await welcome.appear();
+  const quality = detectQuality();
+  const source = new SurveyFiles('survey');
+  const [{ photos }, survey] = await Promise.all([
+    new DevServerFiles('local-map').load(),
+    source.load((share) => welcome.showProgress(share)),
+  ]);
+  const measured = survey && buildSurveyedWorld(survey);
+  const drawn = measured ? null : buildWorldWithInteriors(quality.fieldDetail);
+  const world: World = measured
+    ? { kind: 'measured', ...measured, source }
+    : { kind: 'drawn', ...drawn!, places, projection };
+
+  const photoPins = pinPhotos(photos, world);
   let renderer: MapRenderer;
   try {
     renderer = new ThreeMapRenderer($<HTMLCanvasElement>('#gl'), world, quality);
