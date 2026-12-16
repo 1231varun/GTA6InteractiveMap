@@ -1,4 +1,5 @@
-import { ShapeUtils, Vector2 } from 'three';
+import { Earcut } from 'three/src/extras/Earcut.js';
+import { PIECE, STYLE } from '../../domain/building-kinds';
 import type { Vec2 } from '../../domain/geometry';
 import {
   gableRoof,
@@ -11,17 +12,12 @@ import {
 } from '../../domain/roof-forms';
 import { steadyRandom } from '../../domain/survey-heights';
 import type { RaisedBuilding } from '../../domain/survey-sites';
-import { PIECE, STYLE } from './facades';
+import { REACH, type ShapeSheet } from '../../domain/tiles';
 
-/** Lists of numbers that become one mesh. */
-export interface Draft {
-  position: number[];
-  normal: number[];
-  look: number[];
-  foot: number[];
-  index: number[];
-}
-export const emptyDraft = (): Draft => ({ position: [], normal: [], look: [], foot: [], index: [] });
+/** Levels of detail: walls and roofs of large buildings, the same of small ones, then edges and parapets. */
+export const DETAIL = { large: 0, small: 1, fine: 2 } as const;
+const triangulate = (ring: readonly (readonly [number, number])[]) => Earcut.triangulate(ring.flat());
+const share = (value: number) => Math.max(0, Math.min(65535, Math.round(value * 65535)));
 
 /** A roof with room for equipment on it. */
 export interface RoofDeck {
@@ -53,8 +49,16 @@ export function styleOf(b: RaisedBuilding, scale: number, roll: number): number 
 }
 
 /** Builds one volume: walls, a roof that suits it, and for towers a base and setbacks. */
+/** A helipad is about 18 m across. */
+const PAD = 0.62;
+export function layPad(sheet: ShapeSheet, [x, y]: Vec2, ground: number, height: number) {
+  const [a, b, c, d] = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) =>
+    sheet.corner(x + u * PAD, height + 0.012, y + v * PAD, 0, 1, 0, PIECE.helipad * 8, [share((u + 1) / REACH), 0, share((v + 1) / REACH), share((ground + 1) / REACH)])); // prettier-ignore
+  sheet.triangles(DETAIL.fine, a, c, b, b, c, d);
+}
+
 export function raiseBuilding(
-  draft: Draft,
+  sheet: ShapeSheet,
   b: RaisedBuilding,
   ground: number,
   scale: number,
@@ -68,13 +72,11 @@ export function raiseBuilding(
   const low = b.isOnTop ? from - 0.02 : -0.35;
   const ring: readonly Vec2[] = signedArea(b.outline) < 0 ? [...b.outline].reverse() : b.outline;
   const middle: Vec2 = [b.x, b.y];
+  const level = b.isLarge || metres > 260 ? DETAIL.large : DETAIL.small;
 
   const add = (p: Point3, n: Point3, along: number, height: number, piece: number) => {
-    draft.position.push(...p);
-    draft.normal.push(...n);
-    draft.look.push(along, seed, height);
-    draft.foot.push(ground, piece, style);
-    return draft.position.length / 3 - 1;
+    const look = [share(along / REACH), share(seed), share(height / REACH), share((ground + 1) / REACH)];
+    return sheet.corner(p[0], p[1], p[2], n[0], n[1], n[2], piece * 8 + style, look);
   };
   const walls = (
     line: readonly Vec2[],
@@ -89,6 +91,8 @@ export function raiseBuilding(
       const q = line[(i + 1) % line.length];
       const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (length < 1e-5) return;
+      // Only the rhythm of the windows depends on this, so a long outline may start over.
+      if (along + length > REACH) along = 0;
       const n: Point3 = [(facing * (q[1] - p[1])) / length, 0, (facing * (p[0] - q[0])) / length];
       const [tp, tq] = [topAt(p), topAt(q)];
       const a = add([p[0], lowAt(p), p[1]], n, along, tp, piece);
@@ -96,17 +100,17 @@ export function raiseBuilding(
       add([q[0], lowAt(q), q[1]], n, along + length, tq, piece);
       add([q[0], tq, q[1]], n, along + length, tq, piece);
       along += length;
-      draft.index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+      sheet.triangles(piece === PIECE.trim ? DETAIL.fine : level, a, a + 1, a + 2, a + 2, a + 1, a + 3);
     });
   };
   const cap = (line: readonly Vec2[], height: number, piece: number) => {
     const first = line.map((p) => add([p[0], height, p[1]], [0, 1, 0], 0, height, piece));
-    for (const face of ShapeUtils.triangulateShape(line.map(([x, y]) => new Vector2(x, y)), [])) draft.index.push(...face.map((i) => first[i])); // prettier-ignore
+    sheet.triangles(level, ...triangulate(line).map((i) => first[i]));
   };
   const faces = (list: readonly Face[], piece: number) => {
     for (const { corners, normal } of list) {
       const first = corners.map((c) => add(c, normal, 0, top, piece));
-      for (const face of ShapeUtils.triangulateShape(corners.map((c) => new Vector2(c[0], c[2])), [])) draft.index.push(...face.map((i) => first[i])); // prettier-ignore
+      sheet.triangles(level, ...triangulate(corners.map((c) => [c[0], c[2]])).map((i) => first[i]));
     }
   };
   /** A flat roof sits a little below the top of its walls. Returns the part you could stand on. */
@@ -124,7 +128,7 @@ export function raiseBuilding(
       const corners: Point3[] = [p, line[j], inner[i], inner[j]].map((c) => [c[0], height + lip, c[1]]);
       const a = add(corners[0], [0, 1, 0], 0, height, PIECE.trim);
       for (const c of corners.slice(1)) add(c, [0, 1, 0], 0, height, PIECE.trim);
-      draft.index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+      sheet.triangles(DETAIL.fine, a, a + 1, a + 2, a + 2, a + 1, a + 3);
     });
     walls(inner, () => height, () => height + lip, PIECE.trim, -1); // prettier-ignore
     cap(inner, height, PIECE.roof);
@@ -147,12 +151,12 @@ export function raiseBuilding(
         PIECE.trim,
       );
     };
-    const first = draft.position.length / 3;
-    for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) at(i, j);
+    const made: number[] = [];
+    for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) made.push(at(i, j));
     for (let j = 0; j < up; j++)
       for (let i = 0; i < around; i++) {
-        const a = first + j * (around + 1) + i;
-        draft.index.push(a, a + around + 1, a + 1, a + 1, a + around + 1, a + around + 2);
+        const a = made[j * (around + 1) + i];
+        sheet.triangles(level, a, a + around + 1, a + 1, a + 1, a + around + 1, a + around + 2);
       }
     return null;
   }

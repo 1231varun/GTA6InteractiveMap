@@ -1,4 +1,4 @@
-import type { Road } from './landform';
+import type { Road, RoadClass } from './landform';
 
 /** What a stripe is painted with. */
 export type Paint = 'white' | 'yellow';
@@ -55,8 +55,15 @@ function pieces({ deck }: Road, isBreak: (i: number) => boolean): number[] {
   return stops;
 }
 
+/** What's known about the width of a road at each of its spots. */
+export interface Widths {
+  roadClass: RoadClass;
+  halfWidth?: number;
+  widths?: ArrayLike<number>;
+  medians?: ArrayLike<number>;
+}
 /** How many lanes fit on one side of a road, and where the first begins, at one spot. */
-export function lanesAt(road: Road, i: number) {
+export function lanesAt(road: Widths, i: number) {
   const { halfWidth = 0.3, widths, medians } = road;
   const half = widths?.[i] ?? halfWidth;
   const median = medians?.[i] ?? 0;

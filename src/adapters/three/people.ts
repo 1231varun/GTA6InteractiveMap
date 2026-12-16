@@ -116,7 +116,7 @@ const vertex = (
 const FRAGMENT = (
   isDancing: boolean,
 ) => /* glsl */ `varying vec3 vP,vNn,vC; varying float vSeed; ${NOISE} ${FOG} ${TOWN}
-  void main(){ vec3 n=normalize(vNn); if(!gl_FrontFacing) n=-n; vec3 L=c_amb*(.64+.28*n.y)+c_sun*max(0.,dot(n,uDir))*.74+townLight(vP.xz,.3)*.9+vec3(.13,.12,.14)*uNight; vec3 c=vC*L*1.15;
+  void main(){ vec3 n=normalize(vNn); if(!gl_FrontFacing) n=-n; vec3 L=c_amb*(.64+.28*n.y)+c_sun*max(0.,dot(n,uDir))*.74*sunlit(vP,n)+townLight(vP.xz,.3)*.9+vec3(.13,.12,.14)*uNight; vec3 c=vC*L*1.15;
     ${isDancing ? 'float beat=uT*1.1+floor(vSeed*3.)*.33; vec3 disco=neonAt(vec2(floor(beat)*7.3+vSeed*3.,floor(beat)*3.1)); c+=vC*disco*(.35+.65*pow(1.-fract(beat*2.),2.))*(.2+.5*max(0.,n.y+.2))*uNight*.6;' : ''}
     c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(.9,.94,1.02),uFocus*.5); gl_FragColor=vec4(haze(mix(min(c,vec3(mix(1.,.7,uNight))),c_city,uPlain),vP),1.); }`;
 

@@ -1,8 +1,6 @@
 import type { AlignmentPoint } from '../domain/alignment';
-import type { Survey } from '../domain/surveyed-land';
 import type { Vec2 } from '../domain/geometry';
 import type { SheetPlacement } from '../domain/frames';
-import type { Pin } from '../domain/pins';
 import type { Progress } from '../domain/progress';
 
 /* What the application needs from the outside world. Adapters implement these. */
@@ -87,14 +85,6 @@ export interface LocalFiles {
   load(): Promise<{ photos: PhotoPair[] }>;
 }
 
-/** The measured land. Null when it can't be fetched, as in the single-file copy. */
-export interface SurveySource {
-  /** Reports how much has arrived, from 0 to 1. */
-  load(onProgress?: (share: number) => void): Promise<Survey | null>;
-  /** One sharper picture of the ground, or null if it can't be had. */
-  tile(level: string, key: string): Promise<Uint8Array | null>;
-}
-
 export interface CameraView {
   x: number;
   z: number;
@@ -149,7 +139,8 @@ export interface MapRenderer {
   heightAt(x: number, y: number): number;
   project(x: number, y: number, lift?: number, height?: number): Projected;
   groundAt(sx: number, sy: number): Vec2;
-  pickSite(sx: number, sy: number): Pin | null;
+  /** The id of the pin whose open building is at this point of the screen. */
+  pickSite(sx: number, sy: number): string | null;
 
   fly(to: Partial<CameraView>): void;
   jump(to: Partial<CameraView>): void;
@@ -166,6 +157,8 @@ export interface MapRenderer {
   setTime(time: TimeOfDay): void;
   setStyle(style: MapStyle): void;
   setFocus(on: boolean): void;
+  /** Stops drawing while something else covers the map. */
+  setPaused(on: boolean): void;
   showDrawn(): void;
   showImage(image: DecodedImage): SheetPlacement;
 

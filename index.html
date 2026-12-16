@@ -2,6 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script>
+      // Inside our own guide panel the map is already running behind it. A second one would be far too much for a phone.
+      try {
+        if (parent !== window && parent.document.getElementById('reader')) {
+          parent.postMessage({ map: location.hash }, '*');
+          window.stop();
+        }
+      } catch {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>GTA 6 Interactive Map and Guide: 5,000+ Locations | Afterglow</title>
     <meta

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scaledFrame } from './frames';
-import type { Pin } from './pins';
 import { COVER, COVER_LAYERS, SURFACE, SURFACE_LAYERS } from './survey-format';
-import { footingOf, openBuildings } from './survey-sites';
+import { footingOf, openBuildings, type Door } from './survey-sites';
 import { plantTrees } from './survey-trees';
 import { SurveyedLand, type Survey } from './surveyed-land';
 
@@ -77,21 +76,19 @@ describe('measured land', () => {
 });
 
 describe('places you can enter', () => {
-  const pin = (id: string, x: number, y: number): Pin => ({
-    id, cat: 'bank', name: id, x, y, place: '', description: '', steps: [], sources: [],
-  }); // prettier-ignore
+  const door = (id: string, x: number, y: number): Door => ({ id, kind: 'bank', x, y });
   const square = (x: number, y: number, size: number) =>
     footingOf([[x, y], [x + size, y], [x + size, y + size], [x, y + size]]); // prettier-ignore
 
   it('replaces a small building, and opens beside one that is too big to replace', () => {
-    const pins = [pin('corner', 1, 1), pin('mall', 22, 25)];
-    const { sites, replaced } = openBuildings(pins, [square(0, 0, 2), square(20, 20, 10)]);
+    const doors = [door('corner', 1, 1), door('mall', 22, 25)];
+    const { sites, replaced } = openBuildings(doors, [square(0, 0, 2), square(20, 20, 10)]);
     expect([...replaced]).toEqual([0]);
     expect([sites[0].x, sites[0].y]).toEqual([1, 1]);
     // It takes the place of the whole building, so it should be about as big.
     expect(sites[0].scale).toBe(0.8);
     expect(sites[1].x).toBeLessThan(20);
     // The pin itself stays exactly where it was.
-    expect([pins[1].x, pins[1].y]).toEqual([22, 25]);
+    expect([doors[1].x, doors[1].y]).toEqual([22, 25]);
   });
 });

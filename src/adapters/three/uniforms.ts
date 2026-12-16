@@ -4,10 +4,12 @@ import {
   DataUtils,
   HalfFloatType,
   LinearFilter,
+  Matrix4,
   RGBAFormat,
   Vector2,
   Vector3,
   type IUniform,
+  type Texture,
 } from 'three';
 import { BOUNDS, BOUNDS_HEIGHT, BOUNDS_WIDTH, STREAM_REACH, type Landform } from '../../domain/landform';
 import { COLOR_KEYS, type Light } from './palette';
@@ -79,6 +81,11 @@ export function createUniforms(land?: Landform) {
     uCoverB: { value: blank() },
     uFrom: { value: new Vector2() },
     uSize: { value: new Vector2(1, 1) },
+    // The sun's own picture of what stands in its way. See sun-shadows.ts.
+    uShadow: { value: null as Texture | null },
+    uShadowAt: { value: new Matrix4() },
+    /** How strong shadows are, how wide one of their dots is, and the same as a share of the picture. */
+    uShadowK: { value: new Vector3() },
     uT: { value: 0 },
     uPx: { value: 1 },
     uD: { value: 1 },
@@ -105,6 +112,12 @@ export function applyLight(uniforms: SharedUniforms, light: Light) {
   uniforms.uNight.value = light.night;
 }
 
+/** 1 where the sun or moon reaches a spot, 0 in shadow, with a soft edge between. */
+const SUNLIT = /* glsl */ `uniform highp sampler2DShadow uShadow; uniform mat4 uShadowAt; uniform vec3 uShadowK;
+float sunlit(vec3 p,vec3 n){ if(uShadowK.x<.01) return 1.; vec3 q=(uShadowAt*vec4(p+n*uShadowK.y*1.7,1.)).xyz; vec2 e=abs(q.xy-.5); float edge=1.-smoothstep(.42,.49,max(e.x,e.y)); if(edge<=0.||q.z>=1.) return 1.;
+  float s=uShadowK.z; float lit=texture(uShadow,vec3(q.xy+s*vec2(-.9,-.35),q.z))+texture(uShadow,vec3(q.xy+s*vec2(.35,-.9),q.z))+texture(uShadow,vec3(q.xy+s*vec2(.9,.35),q.z))+texture(uShadow,vec3(q.xy+s*vec2(-.35,.9),q.z));
+  return mix(1.,lit*.25,uShadowK.x*edge); }`;
+
 /** Declarations every material starts with. */
 export function shaderHeader(quality: Quality, cell: number) {
   const colors = COLOR_KEYS.filter((k) => k !== 'fog').map((k) => `uniform vec3 c_${k};`);
@@ -113,6 +126,7 @@ export function shaderHeader(quality: Quality, cell: number) {
     `#define OCT ${quality.waveLayers}`,
     quality.high ? '#define RICH' : '',
     'uniform float uT,uPx,uNight,uFogK,uFocus,uPlain; uniform vec3 uDir,uFogC; uniform vec2 uFogR,uFrom,uSize; uniform sampler2D uCoverA,uCoverB;',
+    SUNLIT,
     ...colors,
     '',
   ].join('\n');

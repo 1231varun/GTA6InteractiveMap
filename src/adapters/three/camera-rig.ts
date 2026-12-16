@@ -110,9 +110,8 @@ export class CameraRig {
     this.raycaster.setFromCamera(this.cursor, this.probe);
     return this.raycaster.ray;
   }
-  groundAt(sx: number, sy: number): Vec2 {
+  groundAt(sx: number, sy: number, reach = this.view.d * 4): Vec2 {
     const { origin, direction } = this.ray(sx, sy);
-    const reach = this.view.d * 4;
     const t = direction.y < -0.04 ? Math.min((this.view.lift - origin.y) / direction.y, reach) : reach;
     return [origin.x + direction.x * t, origin.z + direction.z * t];
   }

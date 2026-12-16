@@ -69,7 +69,10 @@ export class App implements Actions {
     const panel = new Panel(this.ui);
     new LayersMenu(this.ui);
     new SearchBox(this.ui);
-    new GuideReader((hash) => this.openLinked(hash));
+    new GuideReader(
+      (hash) => this.openLinked(hash),
+      (isCovered) => renderer.setPaused(isCovered),
+    );
 
     for (const event of ['progress', 'filters', 'frame'] as const)
       guide.events.on(event, () => {
@@ -141,7 +144,8 @@ export class App implements Actions {
       return then(at);
     }
     if (this.overlay.openAt(x, y, isTouch)) return;
-    const building = renderer.pickSite(x, y);
+    const site = renderer.pickSite(x, y);
+    const building = site && guide.find(site);
     if (building && guide.isShown(building)) this.openPin(building);
     else this.closeCard();
   }

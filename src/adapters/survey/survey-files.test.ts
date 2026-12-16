@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { SurveyFiles } from './survey-files';
+import { inflateSync } from 'node:zlib';
+import { SurveyFiles, readSurvey } from './survey-files';
 
 const root = new URL('../../../public/', import.meta.url);
 /** Files that fail, and how many times. */
@@ -30,12 +31,13 @@ afterEach(() => {
 
 it('reads the published land and says how far along it is', async () => {
   const shares: number[] = [];
-  const survey = await new SurveyFiles('survey').load((share) => shares.push(share));
-  expect(survey!.buildings.length).toBeGreaterThan(10_000);
-  expect(survey!.lines.length).toBeGreaterThan(1000);
+  const packed = await new SurveyFiles('survey').overview((share) => shares.push(share));
+  const survey = readSurvey(packed!.info, packed!.files.map((f) => Uint8Array.from(inflateSync(new Uint8Array(f))))); // prettier-ignore
+  expect(survey.buildings.length).toBeGreaterThan(10_000);
+  expect(survey.lines.length).toBeGreaterThan(1000);
   expect(shares).toEqual([...shares].sort((a, b) => a - b));
   expect(shares.at(-1)).toBe(1);
-  const { name, tiles } = survey!.info.levels[0];
+  const { name, tiles } = survey.info.levels[0];
   expect(await new SurveyFiles('survey').tile(name, tiles[0])).not.toBeNull();
   expect(await new SurveyFiles('survey').tile(name, '-1,-1')).toBeNull();
 });
@@ -43,7 +45,7 @@ it('reads the published land and says how far along it is', async () => {
 it('tries again when the connection drops, and only once', async () => {
   const load = async (times: number) => {
     failures.set('survey/base.bin', times);
-    const survey = new SurveyFiles('survey').load();
+    const survey = new SurveyFiles('survey').overview();
     await vi.advanceTimersByTimeAsync(5000);
     return survey;
   };

@@ -10,6 +10,7 @@ import {
   Vector3,
   type Material,
 } from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hedgerows } from '../../domain/fields';
 import { createRandom, noise } from '../../domain/geometry';
 import { BLOCK } from '../../domain/interiors';
@@ -20,59 +21,91 @@ import type { Materials } from './materials';
 import type { Quality } from './quality';
 
 const BARK = '#8a6f55';
-const trunk = (h: number, r: number, sides = 4) =>
-  part(new CylinderGeometry(r * 0.7, r, h, sides, 1, true).translate(0, h / 2, 0), BARK);
+/** What a piece of a tree is, for the shader. A palm leaf counts on from 2, at its rib, to 3 at its edge. */
+const [WOOD, LEAVES, BLADE] = [0, 1, 2];
+const trunk = (h: number, r: number, sides = 4, lean = 0) => {
+  const g = new CylinderGeometry(r * 0.66, r, h, sides, 3, true).translate(0, h / 2, 0);
+  const at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) at.setX(i, at.getX(i) + lean * (at.getY(i) / h) ** 2);
+  return part(g, BARK, WOOD);
+};
 
 /** One palm leaf: a drooping strip, folded along its spine. */
-function frond(angle: number, segments: number, droop: number, color: string) {
+function frond(angle: number, segments: number, droop: number, color: string, lean = 0) {
   const at = (t: number, side: number): number[] => {
-    const width = 0.17 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08));
-    const reach = t * (1.04 - droop * 0.25 * t);
-    const height =
-      1.6 + Math.sin(t * Math.PI * 0.62) * 0.26 - droop * t * t * 0.62 - Math.abs(side) * width * 0.45;
-    return [
-      Math.cos(angle) * reach - Math.sin(angle) * side * width,
-      height,
-      Math.sin(angle) * reach + Math.cos(angle) * side * width,
-    ];
+    const width = 0.2 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1));
+    const reach = t * (1.06 - droop * 0.25 * t);
+    const height = 1.6 + Math.sin(t * Math.PI * 0.62) * 0.26 - droop * t * t * 0.62 - Math.abs(side) * width * 0.5;
+    return [lean + Math.cos(angle) * reach - Math.sin(angle) * side * width, height, Math.sin(angle) * reach + Math.cos(angle) * side * width];
   };
   const vertices: number[] = [];
+  const kinds: number[] = [];
   for (let i = 0; i < segments; i++) {
     const [a, b] = [i / segments, (i + 1) / segments];
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       vertices.push(...at(a, 0), ...at(b, 0), ...at(a, s), ...at(a, s), ...at(b, 0), ...at(b, s));
+      kinds.push(...[0, 0, 1, 1, 0, 1].map((edge) => BLADE + edge));
+    }
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(vertices, 3));
   g.computeVertexNormals();
-  return part(g, color);
-}
+  return part(g, color).setAttribute('kind', new Float32BufferAttribute(kinds, 1));
+} // prettier-ignore
 const GREENS = ['#5f9b57', '#79b163', '#6aa75c'];
-const palm = (leaves: number, segments: number) =>
+const palm = (leaves: number, segments: number, sides = 5) =>
   merge([
-    trunk(1.64, 0.085, segments > 2 ? 7 : 4),
+    trunk(1.64, 0.075, sides, 0.1),
     ...Array.from({ length: leaves }, (_, i) =>
-      frond((i / leaves) * Math.PI * 2 + (i % 2) * 0.2, segments, i % 3 === 0 ? 1.25 : 0.75, GREENS[i % 3]),
+      frond((i / leaves) * Math.PI * 2 + (i % 2) * 0.2, segments, [1.35, 0.7, 1][i % 3], GREENS[i % 3], 0.1),
     ),
   ]);
+
+/** Gives a smooth ball or cone the uneven outline of foliage. */
+function ruffle(geometry: BufferGeometry, amount: number, seed: number) {
+  const at = geometry.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const swell = 1 + amount * (noise(x * 5 + seed, z * 5 + y * 4 + seed) - 0.5) * 2;
+    at.setXYZ(i, x * swell, y * (1 + (swell - 1) * 0.5), z * swell);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+/** A shape whose sides share their corners, so light rolls around it instead of showing each face. */
+const ball = (radius: number, detail: number) => {
+  const g = mergeVertices(new IcosahedronGeometry(radius, detail).deleteAttribute('uv').deleteAttribute('normal')); // prettier-ignore
+  g.computeVertexNormals();
+  return g;
+};
 const pine = (tiers: number, sides: number) =>
   merge([
-    trunk(0.5, 0.13),
+    trunk(0.5, 0.11, 5),
     ...Array.from({ length: tiers }, (_, i) => {
       const t = i / tiers;
-      return part(new ConeGeometry(0.66 * (1 - t * 0.72), 1.5 / tiers + 0.28, sides, 1, true).translate(0, 0.62 + t * 1.5, 0), ['#4a7850', '#558559', '#629066'][i % 3]);
+      const cone = new ConeGeometry(0.66 * (1 - t * 0.78), 1.5 / tiers + 0.34, sides, 2, true).rotateY(i * 1.3);
+      const at = cone.attributes.position;
+      // Branches: every other corner of the rim sticks out further, and hangs lower.
+      for (let v = 0; v < at.count; v++) {
+        const isRim = at.getY(v) < -(0.75 / tiers + 0.16);
+        const swell = isRim ? (v % 2 ? 1.14 : 0.76) : 1;
+        at.setXYZ(v, at.getX(v) * swell, at.getY(v) - (isRim && v % 2 ? 0.07 : 0), at.getZ(v) * swell);
+      }
+      cone.computeVertexNormals();
+      return part(cone.translate(0, 0.62 + t * 1.5, 0), ['#3f6b48', '#4a7a50', '#568a59'][i % 3], LEAVES);
     }),
   ]); // prettier-ignore
-const broadleaf = (detailed: boolean) =>
-  merge(
-    detailed
-      ? [
-          trunk(0.62, 0.1, 6),
-          ...[[0, 0.95, 0, 0.56, '#668f5d'], [0.36, 0.74, 0.14, 0.4, '#5a8453'], [-0.3, 0.78, 0.24, 0.42, '#729b64'], [0.02, 0.72, -0.36, 0.4, '#5f8a57']].map(([x, y, z, r, c]) =>
-            part(new IcosahedronGeometry(r as number, 1).scale(1, 0.82, 1).translate(x as number, y as number, z as number), c as string)),
-        ]
-      : [part(new IcosahedronGeometry(0.66, 0).scale(1.2, 0.85, 1.2).translate(0, 0.6, 0), '#668f5d')],
-  ); // prettier-ignore
+const CROWN = [[0, 0.98, 0, 0.54, '#668f5d'], [0.38, 0.76, 0.14, 0.4, '#5a8453'], [-0.3, 0.8, 0.26, 0.42, '#729b64'], [0.02, 0.74, -0.38, 0.4, '#5f8a57'], [-0.34, 0.68, -0.2, 0.34, '#577f50'], [0.2, 1.18, -0.16, 0.34, '#7aa56a']] as const; // prettier-ignore
+const broadleaf = (balls: number, detail: number) =>
+  merge([
+    trunk(0.62, 0.09, 6),
+    ...CROWN.slice(0, balls).map(
+      ([x, y, z, r, color], i) =>
+      part(ruffle(ball(r * (balls < 3 ? 1.25 : 1), detail), 0.16, i * 7).scale(1, 0.84, 1).translate(x, y, z), color, LEAVES), // prettier-ignore
+    ),
+  ]);
+/** From a distance a single bush on a stick will do. */
+const distantBroadleaf = () => merge([trunk(0.5, 0.09, 3), part(ball(0.62, 1).scale(1.1, 0.86, 1.1).translate(0, 0.84, 0), '#668f5d', LEAVES)]); // prettier-ignore
 
 export type Species = 'palm' | 'pine' | 'broadleaf';
 
@@ -148,17 +181,7 @@ export function growTrees(
   materials: Materials,
   shadow?: Material,
 ) {
-  const models: Record<Species, [near: BufferGeometry, far: BufferGeometry]> = quality.high
-    ? {
-        palm: [palm(14, 4), palm(7, 1)],
-        pine: [pine(5, 10), pine(2, 5)],
-        broadleaf: [broadleaf(true), broadleaf(false)],
-      }
-    : {
-        palm: [palm(7, 2), palm(6, 1)],
-        pine: [pine(3, 6), pine(2, 5)],
-        broadleaf: [broadleaf(false), broadleaf(false)],
-      };
+  const models = treeModels(quality);
   const group = new Group();
   const layers = (Object.keys(models) as Species[]).map((species) => {
     const [near, far] = models[species];
@@ -173,4 +196,19 @@ export function growTrees(
         l.update(camera, quality.detailRange * 0.3, quality.treeRange, hasShadows, quality.detailRange * 0.6),
       ),
   };
+}
+
+/** Each species in full, and simply for a distance. */
+export function treeModels(quality: Quality): Record<Species, [near: BufferGeometry, far: BufferGeometry]> {
+  return quality.high
+    ? {
+        palm: [palm(18, 6, 8), palm(8, 2, 4)],
+        pine: [pine(7, 18), pine(3, 8)],
+        broadleaf: [broadleaf(6, 2), distantBroadleaf()],
+      }
+    : {
+        palm: [palm(14, 4, 6), palm(7, 2, 3)],
+        pine: [pine(5, 12), pine(2, 6)],
+        broadleaf: [broadleaf(4, 2), distantBroadleaf()],
+      };
 }

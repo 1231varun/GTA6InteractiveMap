@@ -1,28 +1,17 @@
 import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat, ShaderMaterial, Vector2, Vector4, type WebGLRenderer,
 } from 'three'; // prettier-ignore
-import type { SurveySource } from '../../application/ports';
-import { COVER, COVER_LAYERS, EDGE_STEP, SHORE_STEP, SURFACE_LAYERS, TILE } from '../../domain/survey-format';
-import type { SurveyedLand } from '../../domain/surveyed-land';
+import { STATE_SCALE, stateFrame } from '../../domain/state-frame';
+import { EDGE_STEP, SHORE_STEP, TILE, type SurveyInfo } from '../../domain/survey-format';
+import type { Halves } from '../world/prepare';
+import type { WorldStream } from '../world/world-loader';
+import type { Quality } from './quality';
 import { FOG, GROUND_VERTEX, NOISE, SKY, TARMAC, TOWN, WATER, WAVES } from './shaders';
 import type { SharedUniforms } from './uniforms';
 
-/** Each sharper picture follows the camera as a square of 8 by 8 tiles. */
-const ACROSS = 8;
 const PARALLEL = 6;
 const UPLOADS_PER_FRAME = 2;
 
-/** Half of the layers go in one texture and half in another. */
-function split(data: Uint8Array, layers: number): [Uint8Array, Uint8Array] {
-  const cells = data.length / layers;
-  const [a, b] = [new Uint8Array(cells * 4), new Uint8Array(cells * 4)];
-  for (let i = 0; i < cells; i++)
-    for (let k = 0; k < 4; k++) {
-      a[i * 4 + k] = data[i * layers + k];
-      b[i * 4 + k] = data[i * layers + k + 4];
-    }
-  return [a, b];
-}
 function texture(data: Uint8Array, width: number, height: number, hasMipmaps = false) {
   const t = new DataTexture(data, width, height, RGBAFormat);
   t.magFilter = LinearFilter;
@@ -58,15 +47,15 @@ const TRY_AGAIN_AFTER = 10_000;
 class Window {
   readonly uniforms: Record<string, { value: unknown }>;
   private readonly pictures: [DataTexture, DataTexture];
-  private readonly ready = new DataTexture(new Uint8Array(ACROSS * ACROSS * 4), ACROSS, ACROSS, RGBAFormat);
-  private readonly slots: string[] = new Array<string>(ACROSS * ACROSS).fill('');
+  private readonly ready: DataTexture;
+  private readonly slots: string[];
   private readonly wanted = new Vector4();
   private readonly known: ReadonlySet<string>;
   /** Tiles that didn't arrive, and when to ask for them again. */
   private readonly missing = new Map<string, number>();
   private static readonly sea = new Uint8Array(TILE * TILE * 4);
   private readonly loading = new Set<string>();
-  private arrived: { key: string; halves: [Uint8Array, Uint8Array] }[] = [];
+  private arrived: { key: string; halves: Halves }[] = [];
   /** Width of a tile, in map units. */
   private readonly tile: number;
 
@@ -75,10 +64,14 @@ class Window {
     private readonly level: { name: string; cell: number; tiles: string[] },
     private readonly origin: Vector2,
     scale: number,
-    private readonly source: SurveySource,
+    /** How many tiles the square is wide. */
+    private readonly across: number,
+    private readonly source: WorldStream,
     private readonly onChange: () => void,
   ) {
-    const size = ACROSS * TILE;
+    const size = across * TILE;
+    this.ready = new DataTexture(new Uint8Array(across * across * 4), across, across, RGBAFormat);
+    this.slots = new Array<string>(across * across).fill('');
     this.tile = level.cell * TILE * scale;
     this.known = new Set(level.tiles);
     this.pictures = [emptyPicture(size), emptyPicture(size)];
@@ -95,6 +88,7 @@ class Window {
   }
 
   update(renderer: WebGLRenderer, x: number, y: number, isUseful: boolean) {
+    const { across: ACROSS } = this;
     this.wanted.z = isUseful ? (ACROSS / 2) * this.tile : 0;
     this.wanted.w = this.tile;
     if (!isUseful) return;
@@ -127,8 +121,10 @@ class Window {
     if (this.arrived.length) this.onChange();
   }
 
-  private slotOf = (i: number, j: number) =>
-    (((j % ACROSS) + ACROSS) % ACROSS) * ACROSS + (((i % ACROSS) + ACROSS) % ACROSS);
+  private slotOf(i: number, j: number) {
+    const n = this.across;
+    return (((j % n) + n) % n) * n + (((i % n) + n) % n);
+  }
   private mark(slot: number, key: string) {
     this.slots[slot] = key;
     (this.ready.image.data as Uint8Array)[slot * 4] = key ? 255 : 0;
@@ -138,14 +134,14 @@ class Window {
     this.loading.add(key);
     const data = await this.source.tile(this.level.name, key);
     this.loading.delete(key);
-    if (data) this.arrived.push({ key, halves: split(data, SURFACE_LAYERS) });
+    if (data) this.arrived.push({ key, halves: data });
     else this.missing.set(key, performance.now() + TRY_AGAIN_AFTER);
     this.onChange();
   }
-  private place(renderer: WebGLRenderer, key: string, halves: [Uint8Array, Uint8Array]) {
+  private place(renderer: WebGLRenderer, key: string, halves: Halves) {
     const [i, j] = key.split(',').map(Number);
     const slot = this.slotOf(i, j);
-    const at = new Vector2((slot % ACROSS) * TILE, Math.floor(slot / ACROSS) * TILE);
+    const at = new Vector2((slot % this.across) * TILE, Math.floor(slot / this.across) * TILE);
     halves.forEach((half, k) => {
       const piece = texture(half, TILE, TILE);
       renderer.copyTextureToTexture(piece, this.pictures[k], null, at);
@@ -158,11 +154,11 @@ class Window {
 const f = (n: number) => n.toFixed(5);
 
 /** Looks up the sharpest picture that has arrived for a spot. Distances come out in map units. */
-const SURFACE = (scale: number) => /* glsl */ `
+const SURFACE = (scale: number, across: number) => /* glsl */ `
 uniform sampler2D uBaseA,uBaseB,uMiddleA,uMiddleB,uMiddleReady,uNearA,uNearB,uNearReady,uCloseA,uCloseB,uCloseReady;
 uniform vec4 uMiddleAt,uNearAt,uCloseAt;
-bool sharper(vec2 p, vec4 at, sampler2D ready, out vec2 uv){ if(at.z<=0.) return false; vec2 off=abs(p-at.xy); uv=(p-uFrom)/(at.w*${f(ACROSS)});
-  if(max(off.x,off.y)>at.z-at.w*.02) return false; return texture2D(ready,(floor(uv*${f(ACROSS)})+.5)/${f(ACROSS)}).r>.5; }
+bool sharper(vec2 p, vec4 at, sampler2D ready, out vec2 uv){ if(at.z<=0.) return false; vec2 off=abs(p-at.xy); uv=(p-uFrom)/(at.w*${f(across)});
+  if(max(off.x,off.y)>at.z-at.w*.02) return false; return texture2D(ready,(floor(uv*${f(across)})+.5)/${f(across)}).r>.5; }
 void surfaceAt(vec2 p, vec2 uv, out vec4 a, out vec4 b){ vec2 t;
   // Read first and outside any branch, so the graphics card can tell how far apart pixels are.
   a=texture2D(uBaseA,uv); b=texture2D(uBaseB,uv);
@@ -198,29 +194,30 @@ vec3 cityLights(vec2 p, vec2 uv, float px, float road, float hwy, vec4 cover, fl
   sum+=vec3(1.,.52,.28)*(around*around*.17+dome*.09)+vec3(.95,.3,.62)*lively*around*.12;
   return sum*night*far; }`;
 
-const SCENIC = (scale: number) => /* glsl */ `
-uniform float uD,uRise; varying vec3 vP; varying vec3 vNn; ${NOISE} ${WAVES} ${FOG} ${SKY} ${WATER} ${TARMAC} ${TOWN} ${SURFACE(scale)} ${CITY_LIGHTS}
+const SCENIC = (scale: number, across: number) => /* glsl */ `
+uniform float uD,uRise; varying vec3 vP; varying vec3 vNn; ${NOISE} ${WAVES} ${FOG} ${SKY} ${WATER} ${TARMAC} ${TOWN} ${SURFACE(scale, across)} ${CITY_LIGHTS}
 void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B);
   bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
   vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,0.,0.,1.); }
   float px=uPx*distance(cameraPosition,vP)/uD, far=smoothstep(.25,1.1,px), near=1.-smoothstep(.05,.2,px), d=A.r, aa=max(px*.6,.012);
   float road=A.g, hwy=A.b, paved=A.a, sand=B.r, house=B.g, rail=B.b, deck=B.b, lane=B.a;
-  float n=fb(p*.11), n2=fb(p*.62+20.), n3=vn(p*3.1);
-  float cloud=smoothstep(.52,.78,vn(p*.0062+vec2(uT*.006,uT*.002))*.7+vn(p*.017-uT*.004)*.3)*.17*(1.-uNight*.8);
+  // Each surface works out only what it needs. Most of a city is road and paving, which need little.
+  bool onRoad=road>aa*2.&&near>.5; float n=fb(p*.11), n2=onRoad?.5:fb(p*.62+20.), n3=near>0.?vn(p*3.1):.5;
+  float cloud=uNight>.9?0.:smoothstep(.52,.78,vn(p*.0062+vec2(uT*.006,uT*.002))*.7+vn(p*.017-uT*.004)*.3)*.17*(1.-uNight*.8);
   vec3 N=normalize(vNn);
   #ifdef RICH
   float wild=1.-smoothstep(-.1,.15,max(paved,road)), tiny=1.-smoothstep(.006,.03,px);
-  vec3 r1=vnd(p*4.1+n2*2.), r2=vnd(mat2(.8,.6,-.6,.8)*p*11.); vec2 rough=(r1.yz*.07+r2.yz*.06*tiny)*near+vnd(p*.5).yz*.05; N=normalize(N+vec3(-rough.x,0.,-rough.y)*wild);
+  if(wild>.01&&d>-aa){ vec2 rough=vnd(p*.5).yz*.05; if(near>.01) rough+=vnd(p*4.1+n2*2.).yz*.07*near; if(tiny>.01) rough+=vnd(mat2(.8,.6,-.6,.8)*p*11.).yz*.06*tiny; N=normalize(N+vec3(-rough.x,0.,-rough.y)*wild); }
   #endif
-  vec3 L=c_amb*(.72+.2*N.y)+c_sun*max(0.,dot(N,uDir))*.74; // slopes that face the sun stand out, so the hills can be read from far away
+  vec3 L=c_amb*(.72+.2*N.y)+c_sun*max(0.,dot(N,uDir))*.74*sunlit(vP,vec3(0.,1.,0.)); // slopes that face the sun stand out, so the hills can be read from far away
   L*=1.+clamp(dot(normalize(vNn).xz,normalize(uDir.xz))*1.25,-.4,.34)*(1.-uNight*.5); L*=1.-cloud;
   // at night the town lights its own streets: lamps along the roads, and shopfronts and neon at the foot of each building
   float fall=nightFall(); vec3 lit=vec3(0.); vec2 alive=vec2(0.);
   if(fall>.01){ alive=townAt(p); float byRoad=exp(-max(0.,-road-.05)*1.7)*alive.x, byHouse=exp(min(0.,house)*2.1)*alive.x; vec3 neon=neonAt(p);
     lit=fall*(vec3(.1,.14,.22)+vec3(1.,.6,.3)*byRoad*(.34+.5*vn(p*.8))+vec3(1.,.72,.42)*byHouse*.36+mix(neon*(.1+.8*byHouse),vec3(1.,.74,.5)*(.2+.5*byRoad),over(sand,.1))*alive.y); }
   // roads: pale from afar, so the network reads at a glance, and real tarmac closer in
-  float close=1.-smoothstep(.09,.34,px); vec3 asph=tarmac(p,px), light=farRoad();
+  float close=1.-smoothstep(.09,.34,px); vec3 asph=close>.01&&max(max(road,hwy),rail)>-.2?tarmac(p,px):c_asph, light=farRoad();
   // sea, rivers, lakes and pools: how deep comes from how dark the survey saw the water
   float sea=smoothstep(.02,.95,cb.a)*30.; float deep=mix(min(-d*1.1,3.4),max(3.4,sea),smoothstep(1.6,4.2,-d)); 
   // a harbour wall drops straight into deep water, with no beach and no surf
@@ -239,32 +236,37 @@ void main(){
     col=mix(col,mix(c_rock,c_road,.45)*(.9+.14*step(.5,fract((p.x+p.y)*3.))*near)*L,pier*.95);
     col=mix(col,mix(mix(c_hw,light,step(hwy,.0))*L,col*.5,smoothstep(.05,.3,uRise)),span*.9); }
   if(d>-aa){
+    float town=over(paved,aa), steep=1.-normalize(vNn).y; vec3 g=c_grass;
     // open country
-    float lie=fb(p*.05+3.); vec3 meadow=mix(c_grass,c_grass*.84,n2); meadow=mix(meadow,mix(c_grass,c_forest,.34),smoothstep(.5,.66,lie)*.6); meadow=mix(meadow,mix(c_grass,c_farm,.45),smoothstep(.46,.32,lie)*.6);
-    vec3 g=meadow*(.93+.14*n3*near);
-    g=mix(g,mix(c_grass,c_forest,.45)*(.96+.06*step(.5,fract((p.x*.8+p.y*.6)*.55))*near),cb.r*.95);
-    float w=fb(p*.4+9.); g=mix(g,mix(c_forest,c_wet,.25*w)*(.84+.32*n2),smoothstep(.2,.7,ca.r+(n2-.5)*.4));
-    // fields in rows, each with its own crop
-    vec2 q=mat2(.96,.28,-.28,.96)*p, id=floor(q/vec2(7.2,4.6)), m=fract(q/vec2(7.2,4.6)); float kind=h21(id+3.7), rows=(.5+.5*sin((kind>.5?q.x:q.y)*17.))*(1.-smoothstep(.05,.2,px));
-    vec3 crop=kind<.3?c_farm:kind<.55?mix(c_farm,c_grass,.6):kind<.75?mix(c_grass,c_forest,.4):mix(c_rock,c_farm,.35)*.88; crop*=(.92+.16*h21(id*1.7))*(1.-.18*rows);
-    float hedge=1.-smoothstep(.0,.05,min(min(m.x,1.-m.x)*1.5,min(m.y,1.-m.y))); crop=mix(crop,c_forest*.95,hedge*.6*(1.-smoothstep(.4,1.2,px))); g=mix(g,crop,smoothstep(.35,.6,ca.g));
-    // high ground is bare stone: pale slabs with dark streaks where the rain runs down, and scrub in the cracks
-    float steep=1.-normalize(vNn).y, bare=smoothstep(6.4,10.5,vP.y+(n2-.5)*3.5)*(1.-smoothstep(.25,.6,ca.r)), cliff=smoothstep(.07,.17,steep)*smoothstep(3.,7.,vP.y);
-    vec2 grain=mat2(.83,.56,-.56,.83)*p; float bands=fb(vec2(grain.x*.22,grain.y*1.1+n*2.)), cracks=fb(vec2(grain.x*.5+8.,grain.y*2.6+n2*1.5)), fine=1.-smoothstep(.12,.5,px);
-    vec3 stone=mix(vec3(.47,.46,.45),vec3(.68,.65,.61),smoothstep(.32,.7,bands*.65+n*.35)); stone*=1.-.3*smoothstep(.56,.72,cracks)*(.35+.65*fine); stone*=.93+.14*vn(p*7.)*near;
-    float scrub=smoothstep(.54,.62,fb(p*.34+31.))*(1.-smoothstep(.1,.2,steep)); g=mix(g,mix(stone,mix(c_grass,c_forest,.55)*.92,scrub*.85),max(bare,cliff*(1.-ca.r*.6)));
+    if(town<.99&&!onRoad){
+      float lie=fb(p*.05+3.); vec3 meadow=mix(c_grass,c_grass*.84,n2); meadow=mix(meadow,mix(c_grass,c_forest,.34),smoothstep(.5,.66,lie)*.6); meadow=mix(meadow,mix(c_grass,c_farm,.45),smoothstep(.46,.32,lie)*.6);
+      g=meadow*(.93+.14*n3*near);
+      g=mix(g,mix(c_grass,c_forest,.45)*(.96+.06*step(.5,fract((p.x*.8+p.y*.6)*.55))*near),cb.r*.95);
+      float woods=smoothstep(.2,.7,ca.r+(n2-.5)*.4); if(woods>0.) g=mix(g,mix(c_forest,c_wet,.25*fb(p*.4+9.))*(.84+.32*n2),woods);
+      // fields in rows, each with its own crop
+      float farmed=smoothstep(.35,.6,ca.g); if(farmed>0.){
+        vec2 q=mat2(.96,.28,-.28,.96)*p, id=floor(q/vec2(7.2,4.6)), m=fract(q/vec2(7.2,4.6)); float kind=h21(id+3.7), rows=(.5+.5*sin((kind>.5?q.x:q.y)*17.))*(1.-smoothstep(.05,.2,px));
+        vec3 crop=kind<.3?c_farm:kind<.55?mix(c_farm,c_grass,.6):kind<.75?mix(c_grass,c_forest,.4):mix(c_rock,c_farm,.35)*.88; crop*=(.92+.16*h21(id*1.7))*(1.-.18*rows);
+        float hedge=1.-smoothstep(.0,.05,min(min(m.x,1.-m.x)*1.5,min(m.y,1.-m.y))); crop=mix(crop,c_forest*.95,hedge*.6*(1.-smoothstep(.4,1.2,px))); g=mix(g,crop,farmed); }
+      // high ground is bare stone: pale slabs with dark streaks where the rain runs down, and scrub in the cracks
+      float bare=smoothstep(6.4,10.5,vP.y+(n2-.5)*3.5)*(1.-smoothstep(.25,.6,ca.r)), cliff=smoothstep(.07,.17,steep)*smoothstep(3.,7.,vP.y), rocky=max(bare,cliff*(1.-ca.r*.6));
+      if(rocky>0.){
+        vec2 grain=mat2(.83,.56,-.56,.83)*p; float bands=fb(vec2(grain.x*.22,grain.y*1.1+n*2.)), cracks=fb(vec2(grain.x*.5+8.,grain.y*2.6+n2*1.5)), fine=1.-smoothstep(.12,.5,px);
+        vec3 stone=mix(vec3(.47,.46,.45),vec3(.68,.65,.61),smoothstep(.32,.7,bands*.65+n*.35)); stone*=1.-.3*smoothstep(.56,.72,cracks)*(.35+.65*fine); stone*=.93+.14*vn(p*7.)*near;
+        float scrub=smoothstep(.54,.62,fb(p*.34+31.))*(1.-smoothstep(.1,.2,steep)); g=mix(g,mix(stone,mix(c_grass,c_forest,.55)*.92,scrub*.85),rocky); } }
     // shores: sand where the survey saw sand, a damp edge elsewhere
     g=mix(g,c_sand*(.94+.1*n2)*(1.+.025*sin(p.x*1.3+p.y*2.9+n*14.)*near),over(sand+(n3-.5)*.03,max(aa,.04)));
     g=mix(g,g*vec3(1.16,1.,.74),over(sand,.1)*fall); // moonlit sand stays the colour of sand
     g=mix(g,mix(c_sand,c_wet,.5),(1.-smoothstep(.0,.16,d))*.55*(1.-over(paved,aa)));
     g*=1.-.22*(1.-smoothstep(.0,.3+.1*sin(uT*.55+n*11.),d))*(1.-over(paved,aa));
     // towns: paving, a kerb beside the road, and soft shade at the foot of each building
-    float town=over(paved,aa); vec3 grey=vec3(dot(c_city,vec3(.35,.45,.2))); vec3 slab=mix(mix(c_city,grey,.42),c_asph,.16)*(.95+.08*n2); slab*=1.-.05*step(.93,max(fract(p.x*2.2),fract(p.y*2.2)))*near; g=mix(g,slab,town);
+    vec3 grey=vec3(dot(c_city,vec3(.35,.45,.2))); vec3 slab=mix(mix(c_city,grey,.42),c_asph,.16)*(.95+.08*n2); slab*=1.-.05*step(.93,max(fract(p.x*2.2),fract(p.y*2.2)))*near; g=mix(g,slab,town);
     g*=1.-.34*(1.-smoothstep(.0,.16,-house))*step(house,aa)*(1.-smoothstep(.2,.6,px)); g=mix(g,slab*.8,over(house,aa)*.25);
     // grass along the kerb and in the yards, everywhere but the densest streets
-    float built=texture2D(uCoverA,uv,3.4).a, dense=max(smoothstep(.34,.62,ca.a),1.-smoothstep(.1,.17,built)), patchy=fb(p*.85+50.), yard=smoothstep(.53,.56,patchy)*step(road,-.2)*step(house,-.07)*step(lane,-.06);
-    float verge=band(road+.125,.055,max(.02,px*.6))*smoothstep(.36,.46,vn(p*1.7+8.))*step(house,-.05)*step(lane,-.03); vec3 lawn=mix(c_grass,c_forest,.22)*(.9+.2*n3);
-    g=mix(g,lawn,clamp(max(yard*.92,verge)*town*(1.-dense)*step(deck,0.),0.,1.)*(1.-smoothstep(.5,1.4,px)*.6));
+    float built=texture2D(uCoverA,uv,3.4).a, dense=max(smoothstep(.34,.62,ca.a),1.-smoothstep(.1,.17,built)); if(town>.01&&dense<.99&&road<.1){
+      float yard=smoothstep(.53,.56,fb(p*.85+50.))*step(road,-.2)*step(house,-.07)*step(lane,-.06);
+      float verge=band(road+.125,.055,max(.02,px*.6))*smoothstep(.36,.46,vn(p*1.7+8.))*step(house,-.05)*step(lane,-.03); vec3 lawn=mix(c_grass,c_forest,.22)*(.9+.2*n3);
+      g=mix(g,lawn,clamp(max(yard*.92,verge)*town*(1.-dense)*step(deck,0.),0.,1.)*(1.-smoothstep(.5,1.4,px)*.6)); }
     float line=over(road,aa+px*.15), isHwy=over(hwy+px*.5,aa+px*.35);
     // a kerb in town, with the gutter's shadow inside it, and a gravel shoulder in the country
     g=mix(g,mix(c_rock,c_sand,.4)*(.86+.28*vn(p*37.)*near),over(road+.07+.05*(n3-.5),max(aa,.035))*(1.-town)*.6*(1.-smoothstep(.1,.4,px)));
@@ -277,6 +279,9 @@ void main(){
     float ballast=over(rail-.01,aa)*(1.-line); g=mix(g,mix(c_rock,c_asph,.5)*(.88+.2*vn(p*31.)*near),ballast*.92);
     g*=mix(L*1.12,vec3(dot(L,vec3(.33)))*1.2,max(line,isHwy)*.4)+lit; g+=lit*.05; g=mix(g,min(g,vec3(.52)),fall); // a little of the light hangs in the air, and nothing on the ground burns out
     g+=c_hw*uNight*(town*.03+line*.05*far+isHwy*mix(.02,.14,far)+(1.-smoothstep(.0,1.4,-hwy))*.03); g*=1.-.25*uNight*near*max(line,isHwy)*(1.-fall);
+    // at night the streets are still damp from the last shower, and throw the lights back at you
+    if(fall>.01&&max(line,isHwy)>.5){ vec3 V=normalize(cameraPosition-vP); float low=pow(1.-V.y,2.2), puddle=.3+.9*smoothstep(.46,.72,vn(p*1.3+4.)*.7+vn(p*4.7)*.3); vec2 back=p-normalize(V.xz+1e-4)*(1.1+.5*vn(p*9.));
+      g+=fall*low*puddle*(neonAt(back)*alive.y*.46+vec3(1.,.64,.34)*alive.x*.2*(.4+.6*vn(back*1.7))+skyAt(vec3(0.,.4,1.))*.25); }
     g=mix(g,vec3(dot(g,vec3(.35,.5,.15)))*vec3(.9,.94,1.02),uFocus*.3);
     col=mix(col,g,smoothstep(-aa,aa,d));
   }
@@ -285,8 +290,8 @@ void main(){
   gl_FragColor=vec4(haze(col,vP),1.);
 }`;
 
-const STREETS = (scale: number) => /* glsl */ `
-uniform float uD; varying vec3 vP; varying vec3 vNn; ${NOISE} ${FOG} ${SURFACE(scale)}
+const STREETS = (scale: number, across: number) => /* glsl */ `
+uniform float uD; varying vec3 vP; varying vec3 vNn; ${NOISE} ${FOG} ${SURFACE(scale, across)}
 void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B); bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
   vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,0.,0.,1.); }
@@ -303,73 +308,46 @@ void main(){
 
 /** The ground of the measured land: one material for each style, and the detail that follows the camera. */
 export function createSurveyGround(
-  land: SurveyedLand,
-  source: SurveySource,
+  stream: WorldStream,
   uniforms: SharedUniforms,
   header: string,
+  quality: Quality,
   onChange: () => void,
 ) {
-  const { info, base, cover } = land.survey;
-  const [x, y] = land.frame.toMap(info.corner);
+  const { info, base, cover, size } = stream.ground;
+  const [x, y] = stateFrame.toMap(info.corner);
   const from = new Vector2(x, y);
-  const size = new Vector2(info.base.width, info.base.height).multiplyScalar(info.base.cell * land.scale);
-  const [baseA, baseB] = split(base, SURFACE_LAYERS).map((half) =>
-    keepPictureOnCard(texture(half, info.base.width, info.base.height, true)),
-  );
-  const order = [
-    COVER.forest,
-    COVER.field,
-    COVER.urban,
-    COVER.building,
-    COVER.park,
-    COVER.grass,
-    COVER.sand,
-    COVER.depth,
-  ];
-  const arranged = new Uint8Array(cover.length);
-  for (let i = 0; i < cover.length; i += COVER_LAYERS)
-    order.forEach((layer, k) => (arranged[i + k] = cover[i + layer]));
-  const [coverA, coverB] = split(arranged, COVER_LAYERS).map((half) =>
-    keepPictureOnCard(texture(half, info.cover.width, info.cover.height, true)),
-  );
+  const pictures = ({ halves, width, height }: typeof base) =>
+    halves.map((half) => keepPictureOnCard(texture(half, width, height, true)));
+  const [baseA, baseB] = pictures(base);
+  const [coverA, coverB] = pictures(cover);
+  // The graphics card has them now, or will in a moment.
+  base.halves = cover.halves = [new Uint8Array(0), new Uint8Array(0)];
+  const across = quality.groundTiles;
   const window = (name: string, level: string) =>
-    new Window(
-      name,
-      info.levels.find((l) => l.name === level)!,
-      from,
-      land.scale,
-      source,
-      onChange,
-    );
-  const [middle, near, close] = [
-    window('Middle', 'middle'),
-    window('Near', 'near'),
-    window('Close', 'close'),
-  ];
+    new Window(name, info.levels.find((l) => l.name === level) as SurveyInfo['levels'][number], from, STATE_SCALE, across, stream, onChange); // prettier-ignore
+  const levels = [window('Middle', 'middle'), window('Near', 'near'), window('Close', 'close')];
+  /** Map units per pixel below which each of them is worth having. Fewer tiles reach less far. */
+  const useful = [0.7, 0.24, 0.11].map((most) => (most * across) / 8);
   // Everything else that stands in a town is lit by it too, so these are shared.
   uniforms.uCoverA.value = coverA;
   uniforms.uCoverB.value = coverB;
   uniforms.uFrom.value.copy(from);
-  uniforms.uSize.value.copy(size);
+  uniforms.uSize.value.set(...size);
   const own = {
     ...uniforms,
-    ...middle.uniforms,
-    ...near.uniforms,
-    ...close.uniforms,
+    ...Object.assign({}, ...levels.map((l) => l.uniforms)),
     uBaseA: { value: baseA },
     uBaseB: { value: baseB },
   };
   const material = (fragment: string) =>
     new ShaderMaterial({ uniforms: own, vertexShader: GROUND_VERTEX, fragmentShader: header + fragment });
   return {
-    scenic: material(SCENIC(land.scale)),
-    streets: material(STREETS(land.scale)),
+    scenic: material(SCENIC(STATE_SCALE, across)),
+    streets: material(STREETS(STATE_SCALE, across)),
     /** Call every frame with where the camera is looking and how wide a pixel is there. */
     update(renderer: WebGLRenderer, at: { x: number; z: number }, pixel: number) {
-      middle.update(renderer, at.x, at.z, pixel < 0.55);
-      near.update(renderer, at.x, at.z, pixel < 0.24);
-      close.update(renderer, at.x, at.z, pixel < 0.11);
+      levels.forEach((level, i) => level.update(renderer, at.x, at.z, pixel < useful[i]));
     },
   };
 }
-export type SurveyGround = ReturnType<typeof createSurveyGround>;

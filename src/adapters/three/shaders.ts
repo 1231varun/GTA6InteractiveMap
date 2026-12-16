@@ -4,7 +4,7 @@ import { BOUNDS, BOUNDS_HEIGHT, BOUNDS_WIDTH, STREAM_REACH } from '../../domain/
 /* Pieces of GLSL shared between materials. */
 
 export const NOISE = /* glsl */ `
-float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float h21(vec2 p){ vec3 q=fract(p.xyx*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float fb(vec2 p){ return vn(p)*.55+vn(p*2.13+3.1)*.29+vn(p*4.7+9.2)*.16; }`;

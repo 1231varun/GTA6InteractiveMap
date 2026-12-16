@@ -8,13 +8,12 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three';
-import { FENCE, FLOODLIGHTS, GATES, PARKED } from '../../data/airbase';
+import { FLOODLIGHTS, GATES, PARKED } from '../../data/airbase';
 import { CLUB_SITES, LANDMARK_SITES, type LandmarkSite } from '../../data/landmark-sites';
 import { STATIONS } from '../../data/stations';
 import type { Vec2 } from '../../domain/geometry';
-import { contains } from '../../domain/survey-heights';
-import type { RaisedBuilding } from '../../domain/survey-sites';
-import type { SurveyedLand } from '../../domain/surveyed-land';
+import { STATE_SCALE as scale, stateFrame as frame } from '../../domain/state-frame';
+import type { LandmarkFacts, Track } from '../world/plan-things';
 import { box, merge } from './geometry-kit';
 import { BLIMP_HEIGHT, antennaModel, blimpModel, landmarkModel, wheelModel } from './landmark-models';
 import { beamMaterial, beamModel, glowMaterial, glowModel } from './lights';
@@ -37,19 +36,19 @@ const LAMPPOST = () =>
 
 /** Landmarks, the air base, and the signs and lights that make special places stand out. */
 export function createLandmarks(
-  land: SurveyedLand,
-  buildings: readonly RaisedBuilding[],
+  heightAt: (x: number, y: number) => number,
+  { roofs, parked, fence }: LandmarkFacts,
+  runways: readonly Track[],
   materials: Materials,
   uniforms: SharedUniforms,
   header: string,
+  caster: Material,
 ) {
-  // prettier-ignore
-  const { scale, frame } = land;
   const group = new Group();
-  const shadows: InstancedMesh[] = [];
+  const casters = new Group();
   const at = (game: Vec2, lift = 0) => {
     const [x, y] = frame.toMap(game);
-    return new Vector3(x, Math.max(0, land.heightAt(x, y)) + lift * scale, y);
+    return new Vector3(x, Math.max(0, heightAt(x, y)) + lift * scale, y);
   };
   const size = new Vector3(scale, scale, scale);
   const turned = (spot: Vector3, turn: number, by = size) =>
@@ -69,12 +68,10 @@ export function createLandmarks(
     mesh.computeBoundingSphere();
     group.add(mesh);
     if (hasShadow && material === materials.painted) {
-      const shadow = new InstancedMesh(geometry, materials.treeShadow, places.length);
+      const shadow = new InstancedMesh(geometry, caster, places.length);
       shadow.instanceMatrix = mesh.instanceMatrix;
-      shadow.renderOrder = 1;
-      shadow.frustumCulled = false;
-      shadows.push(shadow);
-      group.add(shadow);
+      shadow.boundingSphere = mesh.boundingSphere;
+      casters.add(shadow);
     }
     return mesh;
   };
@@ -99,37 +96,21 @@ export function createLandmarks(
 
   /* ── Mile Zero ── */
 
-  const isClear = ([x, y]: Vec2, room: number) => land.buildingAt(x, y) > room * scale;
-  for (const { kind, facing, spots } of PARKED) {
-    const clear = spots.filter((p) => isClear(frame.toMap(p), kind === 'jet' || kind === 'transport' ? 5 : 1)); // prettier-ignore
-    if (clear.length) add(equipmentModel(kind), clear.map((p) => turned(at(p), bearing(facing)))); // prettier-ignore
-  }
-  const panels: Matrix4[] = [];
-  FENCE.forEach((a, i) => {
-    const b = FENCE[(i + 1) % FENCE.length];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    for (let far = 3; far < length; far += 6) {
-      const spot: Vec2 = [a[0] + ((b[0] - a[0]) * far) / length, a[1] + ((b[1] - a[1]) * far) / length];
-      const [x, y] = frame.toMap(spot);
-      // Roads pass through, and the fence stops at the water.
-      if (land.roadAt(x, y) > 0.1 && land.shoreAt(x, y) > 0 && isClear([x, y], 1)) panels.push(turned(at(spot), turn)); // prettier-ignore
-    }
+  PARKED.forEach(({ kind, facing }, i) => {
+    if (parked[i].length) add(equipmentModel(kind), parked[i].map((p) => turned(at(p), bearing(facing)))); // prettier-ignore
   });
+  const panels = fence.map(({ at: spot, turn }) => turned(at(spot), turn));
   add(fenceModel(), panels, materials.painted, undefined, false);
   add(gateModel(), GATES.map((g) => turned(at(g.at), bearing(g.facing)))); // prettier-ignore
   add(LAMPPOST(), FLOODLIGHTS.map((p) => turned(at(p), 0))); // prettier-ignore
 
   /* ── Signs on stations, dealers and clubs ── */
 
-  const roofAt = ([x, y]: Vec2) =>
-    buildings.reduce((top, b) => (Math.hypot(b.x - x, b.y - y) < b.reach && contains(b.outline, x, y) ? Math.max(top, b.height) : top), 0); // prettier-ignore
-  const signed: { kind: SignKind; game: Vec2 }[] = [
-    ...STATIONS,
-    ...CLUB_SITES.map((c) => ({ kind: 'club' as const, game: c.game })),
-  ];
+  const signed = [...STATIONS, ...CLUB_SITES.map((c) => ({ kind: 'club' as SignKind, game: c.game }))].map(
+    ({ kind, game }, i) => ({ kind, game, roof: roofs[i] }),
+  );
   const signs = (['police', 'hospital', 'fire', 'dealer', 'club'] as const).map((kind) => {
-    const spots = signed.filter((s) => s.kind === kind).map((s) => at(s.game, roofAt(frame.toMap(s.game))));
+    const spots = signed.filter((s) => s.kind === kind).map((s) => at(s.game, s.roof));
     return { mesh: add(signModel(kind), spots.map((p) => turned(p, 0)), materials.painted, undefined, false), spots }; // prettier-ignore
   });
 
@@ -139,16 +120,17 @@ export function createLandmarks(
   const pool = (spots: { spot: Vector3; wide: number; color: string }[]) =>
     add(glowModel(), spots.map(({ spot, wide }) => turned(spot.clone().setY(spot.y + 0.05), 0, new Vector3(wide, 1, wide))), glow, spots.map((s) => displayColor(s.color))); // prettier-ignore
   pool(FLOODLIGHTS.map((p) => ({ spot: at(p), wide: 3.6, color: '#a8977a' })));
-  const runwayLights = land.runways.flatMap(({ deck, halfWidth = 1.6 }) =>
-    deck.flatMap(([x, y, h], i) => {
-      if (i % 5) return [];
-      const [a, b] = [deck[Math.max(0, i - 1)], deck[Math.min(deck.length - 1, i + 1)]];
-      const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const [nx, ny] = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
-      const color = i < 6 ? '#59ff9c' : i > deck.length - 6 ? '#ff5a4d' : '#fff6df';
+  const runwayLights = runways.flatMap(({ deck, halfWidth = 1.6 }) => {
+    const last = deck.length / 3 - 1;
+    return Array.from({ length: Math.floor(last / 5) + 1 }, (_, n) => n * 5).flatMap((i) => {
+      const [a, b] = [Math.max(0, i - 1) * 3, Math.min(last, i + 1) * 3];
+      const length = Math.hypot(deck[b] - deck[a], deck[b + 1] - deck[a + 1]) || 1;
+      const [nx, ny] = [-(deck[b + 1] - deck[a + 1]) / length, (deck[b] - deck[a]) / length];
+      const color = i < 6 ? '#59ff9c' : i > last - 5 ? '#ff5a4d' : '#fff6df';
+      const [x, y, h] = deck.subarray(i * 3, i * 3 + 3);
       return [-1, 1].map((side) => ({ spot: new Vector3(x + nx * halfWidth * side, h, y + ny * halfWidth * side), wide: 0.34, color })); // prettier-ignore
-    }),
-  );
+    });
+  });
   if (runwayLights.length) pool(runwayLights);
   const flashing = STATIONS.filter((s) => s.kind === 'police').flatMap(({ game }) =>
     [-9, 9].map((dx) => ({ spot: at([game[0] + dx, game[1] + 4]), wide: 2.6, color: '#3f7dff' })),
@@ -159,7 +141,7 @@ export function createLandmarks(
   const beam = beamMaterial(uniforms, header);
   const lamps = sitesOf('lighthouse').map((s) => at(s.game, (s.height ?? 32) * 0.87));
   const sweeps = add(beamModel(420, 26), lamps.flatMap((p) => [turned(p, 0), turned(p, Math.PI)]), beam, [displayColor('#ffeec2')]); // prettier-ignore
-  const spotlights = CLUB_SITES.map((c) => at(c.game, roofAt(frame.toMap(c.game))));
+  const spotlights = CLUB_SITES.map((c, i) => at(c.game, roofs[STATIONS.length + i]));
   const searchlights = add(beamModel(230, 15), spotlights.flatMap((p) => [turned(p, 0), turned(p, 0)]), beam, [displayColor('#ff7fc4'), displayColor('#7fdcff')]); // prettier-ignore
   sweeps.frustumCulled = searchlights.frustumCulled = false;
 
@@ -169,9 +151,9 @@ export function createLandmarks(
   const side = new Vector3(1, 0, 0);
   return {
     group,
-    update(seconds: number, hasShadows: boolean) {
+    casters,
+    update(seconds: number) {
       clock += seconds;
-      for (const shadow of shadows) shadow.visible = hasShadows;
       radars.forEach((p, i) => antennas.setMatrixAt(i, turned(p, clock * 0.9 + i)));
       antennas.instanceMatrix.needsUpdate = true;
       balloons.forEach(({ spot, turn }, i) => blimps.setMatrixAt(i, turned(spot.clone().setY(spot.y + Math.sin(clock * 0.5) * 0.09), turn + Math.sin(clock * 0.21) * 0.06))); // prettier-ignore

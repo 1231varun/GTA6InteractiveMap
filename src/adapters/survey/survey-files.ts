@@ -1,5 +1,4 @@
-import type { SurveySource } from '../../application/ports';
-import { COVER_LAYERS, SURFACE_LAYERS, TILE, readBuildings, readLines, unpackLayers, type SurveyInfo } from '../../domain/survey-format'; // prettier-ignore
+import { COVER_LAYERS, SURFACE_LAYERS, readBuildings, readLines, unpackLayers, type SurveyInfo } from '../../domain/survey-format'; // prettier-ignore
 import type { Survey } from '../../domain/surveyed-land';
 
 /** What the whole state needs before anything can be drawn. The rest follows the camera. */
@@ -7,7 +6,7 @@ export const OVERVIEW = ['base', 'cover', 'relief', 'lines', 'buildings'] as con
 const TRY_AGAIN_AFTER = 1500;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Puts the overview together from its unpacked files. Shared by the app and the tool that writes the guide pages. */
+/** Puts the overview together from its unpacked files. */
 export function readSurvey(info: SurveyInfo, files: readonly Uint8Array[]): Survey {
   const [base, cover, relief, lines, buildings] = files;
   return {
@@ -20,11 +19,18 @@ export function readSurvey(info: SurveyInfo, files: readonly Uint8Array[]): Surv
   };
 }
 
-/** Reads the files written by tools/survey/build-survey.ts. */
-export class SurveyFiles implements SurveySource {
+/** The overview as it's stored: what's in it, and the packed files in the order above. */
+export interface PackedSurvey {
+  info: SurveyInfo;
+  files: ArrayBuffer[];
+}
+
+/** Fetches the files written by tools/survey/build-survey.ts. Unpacking them is the worker's job. */
+export class SurveyFiles {
   constructor(private readonly folder: string) {}
 
-  async load(onProgress?: (share: number) => void): Promise<Survey | null> {
+  /** Null when the land can't be fetched, as in the single-file copy. Reports how much has arrived, from 0 to 1. */
+  async overview(onProgress?: (share: number) => void): Promise<PackedSurvey | null> {
     try {
       return await this.fetchAll(onProgress);
     } catch (error) {
@@ -41,16 +47,16 @@ export class SurveyFiles implements SurveySource {
       return null;
     }
   }
-  async tile(level: string, key: string) {
+  /** One sharper picture of the ground, or null if it can't be had. */
+  async tile(level: string, key: string): Promise<ArrayBuffer | null> {
     try {
-      const file = await this.ask(`${level}/${key}.bin`);
-      return unpackLayers(await this.unpack(file.body!), SURFACE_LAYERS, TILE);
+      return await (await this.ask(`${level}/${key}.bin`)).arrayBuffer();
     } catch {
       return null;
     }
   }
 
-  private async fetchAll(onProgress?: (share: number) => void) {
+  private async fetchAll(onProgress?: (share: number) => void): Promise<PackedSurvey> {
     const [info, ...files] = await Promise.all(
       ['survey.json', ...OVERVIEW.map((name) => `${name}.bin`)].map((name) => this.ask(name)),
     );
@@ -66,16 +72,12 @@ export class SurveyFiles implements SurveySource {
           },
         }),
       );
-    const unpacked = await Promise.all(files.map(({ body }) => this.unpack(counted(body!))));
-    return readSurvey((await info.json()) as SurveyInfo, unpacked);
+    const packed = await Promise.all(files.map(({ body }) => new Response(counted(body!)).arrayBuffer()));
+    return { info: (await info.json()) as SurveyInfo, files: packed };
   }
   private async ask(name: string) {
     const response = await fetch(`${this.folder}/${name}`);
     if (!response.ok || !response.body) throw new Error(`${name} is missing`);
     return response;
-  }
-  private async unpack(body: ReadableStream<Uint8Array<ArrayBuffer>>) {
-    const open = body.pipeThrough(new DecompressionStream('deflate'));
-    return new Uint8Array(await new Response(open).arrayBuffer());
   }
 }

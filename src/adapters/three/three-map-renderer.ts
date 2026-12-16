@@ -8,24 +8,24 @@ import type {
   ScreenPoint,
   TimeOfDay,
 } from '../../application/ports';
-import type { Pin } from '../../domain/pins';
 import type { Projection } from '../../domain/projection';
 import { CameraRig, type Stage } from './camera-rig';
-import { Finish } from './finish';
 import { ImageLayer, type Extent } from './image-layer';
 import { createDrawnScene, type DrawnWorld } from './drawn-scene';
 import type { MapScene } from './map-scene';
 import { createMaterials } from './materials';
 import { createMeasuredScene, type MeasuredWorld } from './measured-scene';
 import { PaceKeeper } from './pace-keeper';
+import { Picture } from './picture';
 import { BACKDROP, COLOR_KEYS, displayColor, lightFor } from './palette';
 import type { Quality } from './quality';
 import { createSky } from './sky';
+import type { Sight } from './tile-layer';
 import { applyLight, createUniforms, shaderHeader } from './uniforms';
 
 /** Either the drawn world or the measured one, with what both need. */
 export type World = { projection: Projection } & (
-  ({ kind: 'drawn' } & DrawnWorld) | ({ kind: 'measured' } & MeasuredWorld)
+  ({ kind: 'drawn' } & DrawnWorld) | ({ kind: 'measured' } & Omit<MeasuredWorld, 'onSites'>)
 );
 
 const DRAWN: Stage = {
@@ -52,7 +52,11 @@ const IDLE_FRAME = 0.045;
 /** Draws everything with three.js. */
 export class ThreeMapRenderer implements MapRenderer {
   readonly maxTexture: number;
-  private readonly world: Pick<World, 'kind' | 'land' | 'sites'>;
+  private readonly kind: World['kind'];
+  private readonly landAt: (x: number, y: number) => number;
+  /** Where the buildings you can look inside stand. */
+  private sites: readonly { x: number; y: number; pin: string }[] = [];
+  private readonly haze: Quality['haze'] | null;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly rig: CameraRig;
@@ -60,7 +64,7 @@ export class ThreeMapRenderer implements MapRenderer {
   private readonly sky;
   private readonly own: MapScene;
   private readonly images: ImageLayer;
-  private finish: Finish | null = null;
+  private readonly picture: Picture;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   private base: 'drawn' | 'image' = 'drawn';
@@ -70,31 +74,37 @@ export class ThreeMapRenderer implements MapRenderer {
   private target = this.light;
   private fading = 0;
   private focus = 0;
+  private isPaused = false;
 
   private beforeFrame: (seconds: number) => boolean = () => false;
   private afterFrame: () => void = () => {};
   private last = performance.now();
   private quietFrames = 0;
-  private readonly pace = new PaceKeeper(() => this.lowerQuality());
-  private sharpness: number;
+  private readonly pace: PaceKeeper;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     world: World,
-    quality: Quality,
+    private readonly quality: Quality,
   ) {
     // Only what's needed later. The rest of the world is large, and phones are short of memory.
-    this.world = { kind: world.kind, land: world.land, sites: world.sites };
+    this.kind = world.kind;
+    this.landAt = world.kind === 'drawn' ? (x, y) => world.land.heightAt(x, y) : world.heightAt;
+    this.haze = world.kind === 'drawn' ? null : quality.haze;
+    if (world.kind === 'drawn') this.sites = world.sites.map(({ x, y, pin }) => ({ x, y, pin: pin.id }));
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: true,
-      stencil: true,
+      // Edges are smoothed in a picture of our own, so the canvas itself can be plain.
+      antialias: false,
+      depth: false,
+      stencil: false,
       powerPreference: 'high-performance',
     });
     this.startAgainWhenCardForgets();
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.maxTexture = this.renderer.capabilities.maxTextureSize;
-    this.sharpness = quality.sharpness;
+    this.pace = new PaceKeeper(quality.movingShare);
+    this.picture = new Picture(this.renderer, quality);
     this.rig = new CameraRig(this.ownStage, (x, y) => this.heightAt(x, y));
     const drawn = world.kind === 'drawn' ? world : null;
     this.uniforms = createUniforms(drawn?.land);
@@ -105,10 +115,19 @@ export class ThreeMapRenderer implements MapRenderer {
     this.own =
       world.kind === 'drawn'
         ? createDrawnScene(world, quality, materials)
-        : createMeasuredScene(world, quality, materials, this.uniforms, header, wake);
+        : createMeasuredScene(
+            {
+              ...world,
+              onSites: (sites) => (this.sites = sites.map(({ x, y, id }) => ({ x, y, pin: id }))),
+            },
+            quality,
+            materials,
+            this.uniforms,
+            header,
+            wake,
+          );
     this.scene.add(this.sky, ...this.own.parts, this.own.trees);
     this.images = new ImageLayer(this.scene);
-    if (quality.high) this.finish = new Finish(this.renderer, this.scene, this.rig.camera);
     this.applyLight();
   }
 
@@ -123,7 +142,7 @@ export class ThreeMapRenderer implements MapRenderer {
     });
   }
   private get ownStage() {
-    return this.world.kind === 'drawn' ? DRAWN : MEASURED;
+    return this.kind === 'drawn' ? DRAWN : MEASURED;
   }
 
   /* ── Reading the view ── */
@@ -144,7 +163,7 @@ export class ThreeMapRenderer implements MapRenderer {
     return this.rig.stage.minDistance;
   }
   heightAt(x: number, y: number) {
-    return this.base === 'drawn' ? this.world.land.heightAt(x, y) : 0;
+    return this.base === 'drawn' ? this.landAt(x, y) : 0;
   }
   project(x: number, y: number, lift = 0.6, height = this.heightAt(x, y)) {
     return this.rig.project(x, y, height + lift);
@@ -152,11 +171,11 @@ export class ThreeMapRenderer implements MapRenderer {
   groundAt(sx: number, sy: number) {
     return this.rig.groundAt(sx, sy);
   }
-  pickSite(sx: number, sy: number): Pin | null {
+  pickSite(sx: number, sy: number): string | null {
     if (this.base !== 'drawn' || this.pixel > 0.14 || this.rig.view.rise < 0.5) return null;
-    let best: Pin | null = null;
+    let best: string | null = null;
     let nearest = Math.min(30, 12 + 1.1 / this.pixel);
-    for (const site of this.world.sites) {
+    for (const site of this.sites) {
       const [x, y, visible] = this.project(site.x, site.y, 0.75);
       const distance = visible ? Math.hypot(x - sx, y - sy) : Infinity;
       if (distance < nearest) [nearest, best] = [distance, site.pin];
@@ -222,6 +241,10 @@ export class ThreeMapRenderer implements MapRenderer {
     this.focus = on ? 1 : 0;
     this.wake();
   }
+  setPaused(on: boolean) {
+    this.isPaused = on;
+    this.wake();
+  }
   showDrawn() {
     this.images.clear();
     this.useBase('drawn', this.ownStage);
@@ -283,15 +306,17 @@ export class ThreeMapRenderer implements MapRenderer {
   }
   private resize() {
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.sharpness));
+    const ratio = Math.min(devicePixelRatio || 1, this.quality.sharpness);
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
-    this.finish?.resize(width, height);
+    this.picture.resize(Math.floor(width * ratio), Math.floor(height * ratio));
     this.rig.resize(width, height);
     this.wake();
   }
 
   private tick(time: number) {
     requestAnimationFrame((t) => this.tick(t));
+    if (this.isPaused) return;
     const elapsed = (time - this.last) / 1000;
     const moving = this.quietFrames < 6;
     // While nothing moves, about 20 frames a second is plenty for the waves. People close by need a few more.
@@ -306,9 +331,10 @@ export class ThreeMapRenderer implements MapRenderer {
     this.fade(still ? 1 : Math.min(1, seconds * 4.5), seconds);
     this.updateUniforms(still ? 0 : seconds);
     this.updateScene(still ? 0 : seconds);
-    if (this.finish && this.base === 'drawn' && this.style === 'scenic')
-      this.finish.render(this.uniforms.uNight.value);
-    else this.renderer.render(this.scene, this.rig.camera);
+    // Once the view rests there's time for every detail.
+    this.picture.share = moving ? this.pace.share : 1;
+    const isGraded = this.base === 'drawn' && this.style === 'scenic';
+    this.picture.render(this.scene, this.rig.camera, { night: this.uniforms.uNight.value, isGraded });
     if (moving && this.quietFrames === 0) this.pace.note(elapsed);
     this.afterFrame();
   }
@@ -329,8 +355,24 @@ export class ThreeMapRenderer implements MapRenderer {
     u.uRise.value = rise;
     u.uPx.value = rig.pixel;
     u.uD.value = d;
-    u.uFogR.value.set(d * 1.6 + 120, d * 3.6 + 1300);
+    if (this.haze) u.uFogR.value.set(d * 1.4 + this.haze[0], d * 3.4 + this.haze[1]);
+    else u.uFogR.value.set(d * 1.6 + 120, d * 3.6 + 1300);
     u.uFogK.value = Math.min(1, Math.max(0, (p - 0.25) / 0.6));
+  }
+  /** The part of the ground on screen, as far as the haze allows. */
+  private sight(): Sight {
+    const { rig, uniforms } = this;
+    const { width: w, height: h, pixel } = rig;
+    const far = uniforms.uFogR.value.y;
+    const corners = [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => rig.groundAt(x, y, far)); // prettier-ignore
+    return {
+      camera: rig.camera.position,
+      corners,
+      margin: Math.max(10, pixel * Math.min(w, h) * 0.35),
+      pixel,
+      distance: rig.view.d,
+      far,
+    };
   }
   private updateScene(seconds: number) {
     const { rig } = this;
@@ -341,24 +383,12 @@ export class ThreeMapRenderer implements MapRenderer {
       camera: rig.camera,
       at: rig.view,
       pixel: rig.pixel,
+      sight: this.sight(),
       isScenic,
       hasShadows: rig.pixel < 0.5 && rig.view.rise > 0.2,
       seconds,
     });
     if (!isScenic) return;
     this.sky.visible = rig.view.p > 0.7;
-  }
-
-  /** Gives up some polish first, then some sharpness. */
-  private lowerQuality() {
-    const { finish, sharpness } = this;
-    if (finish) this.finish = null;
-    else if (sharpness > 1) this.sharpness = Math.max(1, sharpness * 0.8);
-    else return null;
-    this.resize();
-    return () => {
-      [this.finish, this.sharpness] = [finish, sharpness];
-      this.resize();
-    };
   }
 }

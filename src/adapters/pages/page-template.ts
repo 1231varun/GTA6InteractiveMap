@@ -78,9 +78,11 @@ const json = (data: object) =>
 
 /**
  * Pages work without any script. Inside the map's own reading panel, this one hands links to the map over to it
- * and keeps the rest from leaving the panel. It waits for the map to say hello, so it does nothing elsewhere.
+ * and keeps the rest from leaving the panel. It looks for the panel
+ * at once, because a tap can come before the page has finished loading. From a file it can't look, so it waits for
+ * the map to say hello.
  */
-const IN_READER = `addEventListener('message',function(e){if(e.source!==parent||parent===window||e.data!=='afterglow:reader')return;document.documentElement.classList.add('read');var home=new URL(document.querySelector('.brand').getAttribute('href'),location.href).href;parent.postMessage({page:location.href.split('#')[0],title:document.querySelector('h1').textContent.replace(/^GTA 6 /,'')},'*');if(window.reading)return;window.reading=1;addEventListener('click',function(c){var a=c.target.closest&&c.target.closest('a');if(!a||!a.href||c.metaKey||c.ctrlKey||c.shiftKey)return;var u=a.href.split('#');if(u[0]===home||u[0]===home+'index.html'){c.preventDefault();parent.postMessage({map:u[1]?'#'+u[1]:''},'*')}else if(a.href.indexOf(home)){a.target='_blank';a.rel='noopener'}else if(u[0]!==location.href.split('#')[0]){c.preventDefault();location.replace(a.href)}})})`;
+const IN_READER = `(function(){var on=0;function greet(){document.documentElement.classList.add('read');var home=new URL(document.querySelector('.brand').getAttribute('href'),location.href).href;parent.postMessage({page:location.href.split('#')[0],title:document.querySelector('h1').textContent.replace(/^GTA 6 /,'')},'*');if(on)return;on=1;addEventListener('click',function(c){var a=c.target.closest&&c.target.closest('a');if(!a||!a.href||c.metaKey||c.ctrlKey||c.shiftKey)return;var u=a.href.split('#');if(u[0]===home||u[0]===home+'index.html'){c.preventDefault();parent.postMessage({map:u[1]?'#'+u[1]:''},'*')}else if(a.href.indexOf(home)){a.target='_blank';a.rel='noopener'}else if(u[0]!==location.href.split('#')[0]){c.preventDefault();location.replace(a.href)}})}addEventListener('message',function(e){if(e.source===parent&&parent!==window&&e.data==='afterglow:reader')greet()});try{if(parent!==window&&parent.document.getElementById('reader'))greet()}catch(e){}})()`;
 
 /** A plain page that needs no scripts, so every search engine and browser can read it. */
 export function renderPage({

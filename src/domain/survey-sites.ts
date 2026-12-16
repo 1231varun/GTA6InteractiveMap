@@ -1,6 +1,5 @@
 import type { Vec2 } from './geometry';
-import { interiorOf, type InteriorSite } from './interiors';
-import type { Pin } from './pins';
+import type { InteriorKind } from './interiors';
 import type { SurveyBuilding } from './survey-format';
 import { contains, type Extent } from './survey-heights';
 
@@ -51,11 +50,25 @@ function sizeOf({ outline, turn }: Footing) {
 const LARGEST = 7;
 const CELL = 12;
 
+/** Where someone can go in, according to the guide. */
+export interface Door {
+  /** The pin it belongs to. */
+  id: string;
+  kind: InteriorKind;
+  x: number;
+  y: number;
+}
+/** Where the cutaway version of the building stands. */
+export interface OpenSite extends Door {
+  rotation: number;
+  scale: number;
+}
+
 /**
  * Opens up the buildings you can enter, right where their pins are. Small buildings give way to the
  * cutaway version. Returns the sites and which buildings they replace.
  */
-export function openBuildings(pins: readonly Pin[], footings: readonly Footing[]) {
+export function openBuildings(doors: readonly Door[], footings: readonly Footing[]) {
   const cells = new Map<string, number[]>();
   footings.forEach(({ x, y }, i) => {
     const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
@@ -69,11 +82,9 @@ export function openBuildings(pins: readonly Pin[], footings: readonly Footing[]
     return found;
   };
   const replaced = new Set<number>();
-  const sites: InteriorSite[] = [];
-  for (const pin of pins) {
-    const kind = interiorOf(pin);
-    if (!kind) continue;
-    let { x, y } = pin;
+  const sites: OpenSite[] = [];
+  for (const { id, kind, ...door } of doors) {
+    let { x, y } = door;
     let rotation = 0;
     let scale = SCALE;
     const near = around(x, y)
@@ -97,9 +108,8 @@ export function openBuildings(pins: readonly Pin[], footings: readonly Footing[]
       }
     }
     // Two pins in one building share its cutaway version.
-    pin.interior = kind;
     if (sites.some((s) => Math.hypot(s.x - x, s.y - y) < 0.7)) continue;
-    sites.push({ kind, pin, x, y, rotation, scale });
+    sites.push({ id, kind, x, y, rotation, scale });
   }
   return { sites, replaced };
 }

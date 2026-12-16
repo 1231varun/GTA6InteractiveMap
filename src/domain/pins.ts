@@ -127,7 +127,7 @@ export function buildPins(
   entries: readonly GuideEntry[],
   markers: MarkerFile,
   places: Places,
-  landform: Land,
+  landform: Pick<Land, 'ashore'>,
   projection: Projection,
   { notes = {}, details = new Map(), additions = [], labels = {}, sameAs = {}, moved = {} }: GuideBook = {},
 ): Pin[] {

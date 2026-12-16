@@ -53,7 +53,7 @@ Everything between the towns is generated, the same way on every visit:
 
 `main.ts` picks one of two worlds, and both are drawn through the same `MapScene`:
 
-- **Measured** (`measured-scene.ts`): the state's real shape, read from `public/survey/`. This is what everyone normally sees. `survey-files.ts` reads it, `SurveyedLand` answers questions about it (how high, how far from a road), and `surveyed-world.ts` puts the pins, buildings and street life on it. The guide pages use the same world, through `tools/guide-world.ts`. See [Data sources](data-sources.md#the-measured-land).
+- **Measured** (`measured-scene.ts`): the state's real shape, read from `public/survey/`. This is what everyone normally sees. `survey-files.ts` fetches it, a worker prepares it (see below), `SurveyedLand` answers questions about it (how high, how far from a road), and `surveyed-world.ts` puts the pins, buildings and street life on it. The guide pages use the same world, through `tools/guide-world.ts`. See [Data sources](data-sources.md#the-measured-land).
 - **Drawn** (`drawn-scene.ts`): the invented landscape. It needs nothing but the code, so it steps in when the survey can't be loaded, for example when `dist/index.html` is opened as a file.
 
 ## Reading without leaving the map
@@ -74,10 +74,21 @@ From close by, street lamps, windows and headlights are separate lights. From fa
 
 `tools/service-worker.js` runs in the visitor's browser and answers from the saved copy first. `tools/build-offline.ts` fills in its file list as the last step of a build, so it must run after everything else has been written. `src/adapters/offline` registers it and handles installing. The overview of the land is added once the page has fetched it anyway, so nobody downloads it twice, and the close-up tiles are left out. If saving fails, the site carries on as normal.
 
-## Drawing quickly
+## Loading only what's near
 
-- Buildings and trees are instanced and split into chunks. Chunks off screen are skipped, and distant ones use simpler shapes.
-- Roads and coastline are drawn in the ground shader from distance fields, so they stay sharp at any zoom.
-- Phones get a lighter version (see `quality.ts`). If frames run slow, the renderer drops the glow effects first, then some sharpness.
-- Pins are painted on one canvas, because thousands of page elements are slow. Each kind is drawn once and reused. Pointing at a pin only repaints it and never moves it. For keyboards and screen readers, the same pins are in the **List** tab and in search.
-- The measured ground comes in three levels of detail, and only the part around the camera is loaded.
+The whole state is far too much for a phone's graphics card, so it arrives and leaves in tiles.
+
+1. The page downloads the survey and hands it to a worker (`src/adapters/world/world-worker.ts`). Nothing heavy runs on the page itself, so the loading screen and the first touches stay smooth.
+2. The worker plans everything (`prepare.ts`): first the ground, so the map can open, then buildings, roads, trees, traffic, street furniture and people. Each kind comes back as tiles of small whole numbers (`src/domain/tiles.ts`), which take about 90 MB for the whole state.
+3. `TileLayer` (`src/adapters/three/tile-layer.ts`) puts a tile on the graphics card when it comes within a margin around the screen, a few for each frame, and takes it off again once it's well behind. The margin is larger for leaving than for arriving, so going back and forth costs nothing. Zoomed in, that's 30 to 40 MB.
+4. Every kind of thing has a size below which it isn't worth a pixel (`things.ts`), and most have a simpler model for a distance. Haze hides where the drawing stops.
+
+Close-up pictures of the ground follow the camera in the same way (`survey-ground.ts`), and the worker unpacks those too.
+
+## Each frame
+
+`picture.ts` draws the scene into a picture of its own with smooth edges, adds the glow, enlarges it to the screen's own pixels and sharpens it. While the map moves, `pace-keeper.ts` may use fewer dots to keep the pace, and goes back up when it can. Once the map rests it's drawn in full.
+
+`sun-shadows.ts` draws what stands around the camera once more, as the sun or moon sees it. Every material checks that picture. It's only drawn again when the view has moved on or buildings have arrived.
+
+The shaders skip whatever a spot doesn't need: a road never works out crops or cliffs. Measure before changing them. A look-up picture for random numbers, for example, turned out slower than working them out.

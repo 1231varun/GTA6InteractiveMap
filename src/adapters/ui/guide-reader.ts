@@ -11,12 +11,16 @@ export const isReading = () => !!(history.state as { reading?: boolean } | null)
 /** Opens the guide pages in a panel over the map, so following a link never reloads the app. */
 export class GuideReader {
   private readonly panel = $('#reader');
-  private readonly frame = $<HTMLIFrameElement>('iframe', this.panel);
+  private frame = $<HTMLIFrameElement>('iframe', this.panel);
   private readonly outside = $<HTMLAnchorElement>('a', this.panel);
   private readonly title = $('strong', this.panel);
   private cameFrom: HTMLElement | null = null;
 
-  constructor(private readonly follow: (hash: string) => void) {
+  constructor(
+    private readonly follow: (hash: string) => void,
+    /** Told when the panel hides the whole map, and when it stops doing so. */
+    private readonly onCover: (isCovered: boolean) => void,
+  ) {
     // Inside another site there are no pages to show.
     if (isFramed()) return;
     document.addEventListener('click', (e) => {
@@ -27,7 +31,6 @@ export class GuideReader {
       this.open(link.getAttribute('href')!);
     });
     onClick(this.panel, 'button', () => this.close());
-    this.frame.addEventListener('load', () => this.frame.contentWindow?.postMessage(READER_HELLO, '*'));
     addEventListener(
       'message',
       (e: MessageEvent<{ map?: unknown; page?: unknown; title?: unknown } | null>) => {
@@ -35,9 +38,9 @@ export class GuideReader {
         const { map, page, title } = e.data;
         if (typeof title === 'string') this.title.textContent = title.slice(0, 80);
         if (typeof page === 'string' && /^https?:|^file:/.test(page)) this.outside.href = page;
-        if (typeof map !== 'string' || !MAP_LINK.test(map)) return;
+        if (typeof map !== 'string') return;
         this.close();
-        if (map) this.follow(map);
+        if (map && MAP_LINK.test(map)) this.follow(map);
       },
     );
     addEventListener('keydown', (e) => {
@@ -56,12 +59,15 @@ export class GuideReader {
     const address = new URL(href, location.href).href;
     this.outside.href = address;
     // Replacing keeps the frame's own steps out of the browser's history.
-    if (this.frame.contentWindow && this.frame.src) this.frame.contentWindow.location.replace(address);
-    else this.frame.src = address;
-    if (this.isOpen) return;
+    if (this.isOpen) {
+      this.frame.contentWindow?.location.replace(address);
+      return;
+    }
+    this.load(address);
     this.cameFrom = document.activeElement as HTMLElement | null;
     this.panel.hidden = false;
     document.body.classList.add('reading');
+    this.onCover(this.panel.clientWidth >= innerWidth);
     history.pushState({ reading: true }, '');
     $('button', this.panel).focus();
   }
@@ -70,9 +76,19 @@ export class GuideReader {
     if (isReading()) history.back();
     this.hide();
   }
+  /** A fresh frame every time, so a page that was read before doesn't keep its memory or its history. */
+  private load(address: string) {
+    const frame = document.createElement('iframe');
+    frame.title = this.frame.title;
+    frame.addEventListener('load', () => frame.contentWindow?.postMessage(READER_HELLO, '*'));
+    frame.src = address;
+    this.frame.replaceWith(frame);
+    this.frame = frame;
+  }
   private hide() {
     this.panel.hidden = true;
     document.body.classList.remove('reading');
+    this.onCover(false);
     this.cameFrom?.focus?.();
   }
 }
