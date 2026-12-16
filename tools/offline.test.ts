@@ -12,6 +12,7 @@ const SITE = [
   file('icons/a.png', 'icon'),
   file('sitemap.xml', 'xml'),
   file('share.jpg', 'picture'),
+  file('screenshots/a.jpg', 'picture'),
   file('404.html', 'missing'),
   file('survey/base.bin', 'the land'),
   file('survey/close/1,2.bin', 'one street'),
@@ -163,6 +164,7 @@ describe('the offline copy', () => {
     for (const path of [
       'sitemap.xml',
       'share.jpg',
+      'screenshots/a.jpg',
       '404.html',
       'survey/close/1,2.bin',
       'guides/guns/uzi/',

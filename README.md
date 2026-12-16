@@ -4,6 +4,12 @@ An unofficial field guide and 2D/3D interactive map for exploring Leonida in GTA
 
 **Live site:** <https://1231varun.github.io/GTA6InteractiveMap/>
 
+<p align="center">
+  <a href="https://1231varun.github.io/GTA6InteractiveMap/"><img src="public/screenshots/night-map.jpg" width="31%" alt="Vice City at night in 3D, with neon-lit buildings, traffic and pins"></a>
+  <a href="https://1231varun.github.io/GTA6InteractiveMap/#pin=g-cockroach"><img src="public/screenshots/pin-details.jpg" width="31%" alt="An open pin, with steps for getting a hidden gun"></a>
+  <a href="https://1231varun.github.io/GTA6InteractiveMap/guides/safe-codes/"><img src="public/screenshots/safe-codes-guide.jpg" width="31%" alt="The guide to safe codes, with every safe marked on a map"></a>
+</p>
+
 - 5,381 searchable pins, nearly all with an explanation, directions, rewards, sources and progress tracking
 - Its own icon for every kind of place, from barbers to Pay 'n' Spray, and filters for each of them
 - Links to YouTube tutorials, many of them opening at the exact moment a pin is shown
@@ -77,6 +83,8 @@ Every new version of these files stays in the repository's history, so build the
 - After the first visit, the site keeps a copy of itself (about 16 MB) on the visitor's device. The close-up tiles aren't part of it, so the land is less sharp without internet. `npm run build` writes the list of files and their fingerprints to `dist/sw.js`.
 - An update is only used once every file matches its fingerprint, so nobody gets a mix of old and new. Visitors are then asked to reload.
 - It's switched off on `localhost`, so it never hides your changes while you work.
+
+The pictures in `public/screenshots/` are shown above, and by Android when someone installs the app. The icons in `public/icons/` are all made from `icon.svg`, and the same drawing is in `index.html` as `#badge`.
 
 ### Being found by search engines
 

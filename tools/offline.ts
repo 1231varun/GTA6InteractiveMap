@@ -10,9 +10,9 @@ export interface BuiltFile {
 /** The overview of the land, and its close-up tiles. Together they're far too large to save for everyone. */
 const MAP_OVERVIEW = /^survey\/[^/]+$/;
 const MAP_TILE = /^survey\/.+\//;
-/** Only useful online: for search engines, link previews and wrong addresses. */
+/** Only useful online: for search engines, link previews, installing and wrong addresses. */
 const ONLINE_ONLY =
-  /^(sw\.js|404\.html|sitemap\.xml|llms\.txt|\w{32}\.txt|robots\.txt|share\.jpg|google\w+\.html|\..*|.*\.md)$/;
+  /^(sw\.js|404\.html|sitemap\.xml|llms\.txt|\w{32}\.txt|robots\.txt|share\.jpg|screenshots\/.*|google\w+\.html|\..*|.*\.md)$/;
 /** Each find's own page. The guide above it says the same, so that's where they lead without internet. */
 const ENTRY_PAGE = /^guides\/[^/]+\/[^/]+\//;
 const hash = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');

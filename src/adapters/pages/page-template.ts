@@ -25,8 +25,6 @@ export interface PageContent {
   hasPlainText?: boolean;
 }
 
-const ICON = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%238372c0'/%3E%3Cstop offset='.55' stop-color='%23f08bb0'/%3E%3Cstop offset='1' stop-color='%23ffc794'/%3E%3C/linearGradient%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%2324163f' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M16 38a16 16 0 0 1 32 0M8 48c8-6 16 6 24 0s16 6 24 0'/%3E%3C/g%3E%3C/svg%3E`;
-
 const CSS = `
 :root{--ink:#0e0d1d;--raise:#1c1a35;--lift:#2a2749;--line:#3d3964;--text:#f7f2ff;--soft:#c8bfec;--accent:#ffb3c7;--cream:#fff5c9;--card:linear-gradient(180deg,#2b274b,#1d1a37);--display:Afterglow,'Avenir Next Condensed','Arial Narrow','Roboto Condensed',sans-serif-condensed,sans-serif;color-scheme:dark}
 *{box-sizing:border-box}html{scroll-padding-top:78px}
@@ -144,7 +142,7 @@ ${hasPlainText ? `<link rel="alternate" type="text/markdown" href="${url}index.m
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="${ICON}">
+<link rel="icon" type="image/svg+xml" href="${root}icons/icon.svg">
 <link rel="manifest" href="${root}manifest.webmanifest">
 <link rel="apple-touch-icon" href="${root}icons/apple-touch-icon.png">
 <style>@font-face{font-family:Afterglow;src:url(${root}guides/display.woff2) format('woff2');font-weight:800;font-display:swap}${CSS}.hero{background:linear-gradient(90deg,#1b1237f2 0,#2b1a4ce6 42%,#4b2a6a8c 100%),url(${root}sunset.svg) center 72%/cover #4b2a6a}</style>

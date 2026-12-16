@@ -89,7 +89,7 @@ describe('guide pages', () => {
           ).toBe(true);
           continue;
         }
-        if (/\.(png|webp|webmanifest)$/.test(address)) {
+        if (/\.(png|svg|webp|webmanifest)$/.test(address)) {
           const file = new URL(`../../../public/${address.slice(SITE.url.length)}`, import.meta.url);
           expect(existsSync(file), `${path} links to ${href}`).toBe(true);
           continue;

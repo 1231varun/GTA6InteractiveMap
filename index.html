@@ -135,10 +135,7 @@
     <meta name="apple-mobile-web-app-title" content="Afterglow" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%238372c0'/%3E%3Cstop offset='.55' stop-color='%23f08bb0'/%3E%3Cstop offset='1' stop-color='%23ffc794'/%3E%3C/linearGradient%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%2324163f' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M16 38a16 16 0 0 1 32 0M8 48c8-6 16 6 24 0s16 6 24 0'/%3E%3C/g%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
     <noscript>
       <style>
         #splash {
@@ -151,6 +148,28 @@
     </noscript>
   </head>
   <body>
+    <!-- The sunset pin, drawn wherever the name appears. public/icons/ holds the same drawing as an app icon. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="badge-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffe27a" />
+          <stop offset="0.38" stop-color="#ffa65c" />
+          <stop offset="0.68" stop-color="#ff5c9a" />
+          <stop offset="1" stop-color="#b23bd0" />
+        </linearGradient>
+        <clipPath id="badge-bands">
+          <path d="M0 0H512V352H0ZM0 361H512V380H0ZM0 392H512V412H0ZM0 427H512V512H0Z" />
+        </clipPath>
+      </defs>
+      <symbol id="badge" viewBox="74 24 364 466">
+        <path
+          d="M256 486C206.16 402 78 344.84 78 206A178 178 0 1 1 434 206C434 344.84 305.84 402 256 486Z"
+          fill="url(#badge-sky)"
+          clip-path="url(#badge-bands)"
+        />
+        <path d="M130 118H182L215 237.8L248 118H300L236.84 308H193.16ZM322 118H374V308H322Z" fill="#1d0d36" />
+      </symbol>
+    </svg>
     <main id="stage">
       <canvas
         id="gl"
@@ -163,13 +182,7 @@
 
     <aside id="panel" aria-label="Guide">
       <header>
-        <svg viewBox="0 0 120 64" aria-hidden="true">
-          <g fill="none" stroke="#fff5c9" stroke-width="5" stroke-linecap="round">
-            <path d="M27 43a33 33 0 0 1 66 0" />
-            <path d="M39 43a21 21 0 0 1 42 0" opacity=".55" />
-            <path d="M8 53c9-7 17 7 26 0s17 7 26 0 17 7 26 0 17 7 26 0" />
-          </g>
-        </svg>
+        <svg aria-hidden="true"><use href="#badge" /></svg>
         <div>
           <strong class="brand">Afterglow</strong>
           <p>Unofficial GTA 6 map and guide</p>
@@ -486,13 +499,7 @@
     </div>
     <section id="reader" aria-label="Guide" hidden>
       <header>
-        <svg viewBox="0 0 120 64" aria-hidden="true">
-          <g fill="none" stroke="#fff5c9" stroke-width="6" stroke-linecap="round">
-            <path d="M27 43a33 33 0 0 1 66 0" />
-            <path d="M39 43a21 21 0 0 1 42 0" opacity=".55" />
-            <path d="M8 53c9-7 17 7 26 0s17 7 26 0 17 7 26 0 17 7 26 0" />
-          </g>
-        </svg>
+        <svg aria-hidden="true"><use href="#badge" /></svg>
         <strong>Guide</strong>
         <a
           class="icon"

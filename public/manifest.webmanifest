@@ -15,5 +15,28 @@
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    {
+      "src": "screenshots/night-map.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Vice City at night in 3D"
+    },
+    {
+      "src": "screenshots/pin-details.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Steps for every find"
+    },
+    {
+      "src": "screenshots/safe-codes-guide.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Safe codes and locations"
+    }
+  ],
   "shortcuts": [{ "name": "Guides", "url": "guides/" }]
 }
