@@ -5,7 +5,7 @@ import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
 import { offsetBetween, roughDistance } from '../../domain/compass';
 import type { Vec2 } from '../../domain/geometry';
-import { IMPORT_SOURCE, type Pin } from '../../domain/pins';
+import { IMPORT_SOURCE, type Category, type Pin } from '../../domain/pins';
 import type { Place, Places, Region } from '../../domain/places';
 import { esc } from '../ui/dom';
 import { drawMap } from './page-map';
@@ -23,7 +23,8 @@ const slugOf = (region: Region) => REGION_PAGES[REGIONS.indexOf(region)].slug;
 /** From any guide page back to the site's address. */
 const UP = '../../';
 
-const colorOf = (pin: Pin) => GROUPS.find((g) => g.id === CATEGORIES[pin.cat].g)!.color;
+const groupColor = (category: Category) => GROUPS.find((g) => g.id === CATEGORIES[category].g)!.color;
+const colorOf = (pin: Pin) => groupColor(pin.cat);
 const mapLink = (pin: Pin) => `${UP}#pin=${encodeURIComponent(pin.id)}`;
 /** The way back to the map, always beside the thing it shows. */
 const pinButton = (pin: Pin) =>
@@ -76,13 +77,14 @@ export function buildGuidePages(
     const where = pin.underwater && pin.game && place?.g ? whereabouts(pin.game, place) : placeName(pin);
     const facts = [where, pin.chapter && `from Chapter ${pin.chapter}`].filter(Boolean).join(', ');
     const sources = pin.sources.map((k) => `<a href="${esc(SOURCES[k][1])}">${esc(SOURCES[k][0])}</a>`);
-    return `<article id="${esc(pin.id)}"><div class="head"><div><h3>${esc(pin.name)}</h3><p class="soft">${esc(facts)}</p></div>${pinButton(pin)}</div>
+    const table = partsTable(pin);
+    return `<article id="${esc(pin.id)}"${table ? ' class="full"' : ''}><div class="head"><div><h3>${esc(pin.name)}</h3><p class="soft">${esc(facts)}</p></div>${pinButton(pin)}</div>
 <p>${esc(pin.description)}</p>
 ${pin.steps.length ? `<ol>${pin.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
 ${pin.code ? `<p class="box code">Code: <b>${esc(pin.code)}</b></p>` : ''}
 ${pin.need ? `<p class="box"><strong>Before you go:</strong> ${esc(pin.need)}</p>` : ''}
 ${pin.clash ? `<p class="box"><strong>Guides disagree:</strong> ${esc(pin.clash)}</p>` : ''}
-${partsTable(pin)}
+${table}
 <p class="links">Sources: ${sources.join(', ')}</p></article>`;
   };
 
@@ -141,7 +143,7 @@ ${partsTable(pin)}
     `<ul class="grid">${GUIDE_TOPICS.filter((t) => t !== skip)
       .map((t) => {
         const n = pins.filter((p) => t.categories.includes(p.cat)).length;
-        return `<li><a href="${skip ? '../' : ''}${t.slug}/"><strong>${esc(t.name)}</strong><span>${count(n, 'location')}</span></a></li>`;
+        return `<li><a style="--c:${groupColor(t.categories[0])}" href="${skip ? '../' : ''}${t.slug}/"><strong>${esc(t.name)}</strong><span>${count(n, 'location')}</span></a></li>`;
       })
       .join('')}</ul>`;
   const regionLinks = (prefix: string, skip = -1) =>
@@ -173,16 +175,15 @@ ${partsTable(pin)}
     const sections = REGIONS.map((region) => {
       const here = written.filter((p) => inRegion(region, p));
       return here.length
-        ? `<h2 id="${slugOf(region)}">${esc(region.name)}</h2>${here.map(entry).join('')}`
+        ? `<h2 id="${slugOf(region)}">${esc(region.name)}</h2><div class="cards">${here.map(entry).join('')}</div>`
         : '';
     });
-    const body = `<div class="lead"><div><p>${esc(topic.intro)}</p>
-<p>${count(written.length, 'entry', 'entries')} with details${parts ? `, covering ${count(parts, 'relic')}` : ''}${rest.length ? `, and ${count(rest.length, 'more location')} marked on the map` : ''}.</p>
-${hidden ? `<p class="soft">${hidden} more would give away the story, so ${hidden === 1 ? "it's" : "they're"} left out here. You can switch on story spoilers on the map.</p>` : ''}
+    const intro = `<p>${esc(topic.intro)}</p>
+<p class="soft">${count(written.length, 'entry', 'entries')} with details${parts ? `, covering ${count(parts, 'relic')}` : ''}${rest.length ? `, and ${count(rest.length, 'more location')} marked on the map` : ''}.${hidden ? ` ${hidden} more would give away the story, so ${hidden === 1 ? "it's" : "they're"} left out here. You can switch on story spoilers on the map.` : ''}</p>
 ${pageButton(topic.slug, 'See them all on the map')}
-${jumpLinks(REGIONS.map((r) => ({ id: slugOf(r), name: r.name, n: written.filter((p) => inRegion(r, p)).length })).filter((r) => r.n))}</div>
-${drawMap(written, rest, `Map of Leonida with ${topic.name.toLowerCase()} marked`, colorOf(all[0]))}</div>
-${topic.how ? `<h2 id="how-it-works">How it works</h2><ol>${topic.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+${jumpLinks(REGIONS.map((r) => ({ id: slugOf(r), name: r.name, n: written.filter((p) => inRegion(r, p)).length })).filter((r) => r.n))}`;
+    const aside = drawMap(UP, written, rest, `Map of Leonida with ${topic.name.toLowerCase()} marked`, colorOf(all[0])); // prettier-ignore
+    const body = `${topic.how ? `<h2 id="how-it-works">How it works</h2><ol class="how">${topic.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
 ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${alsoMarked(rest)}
 <h2>More guides</h2>${topicLinks(topic)}`;
     return {
@@ -193,6 +194,8 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
         description: shorten(topic.intro, 155),
         heading: topic.heading,
         crumbs: [GUIDES],
+        intro,
+        aside,
         body,
         schema: [itemList(path, written)],
       }),
@@ -210,25 +213,19 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
         (p) =>
           `<article id="${esc(p.id)}"><div class="head"><div><h3><a href="../${topic.slug}/#${esc(p.id)}">${esc(p.name)}</a></h3><p class="soft">${esc(placeName(p))}</p></div>${pinButton(p)}</div><p>${esc(p.description)}</p></article>`,
       );
-      return `<h2 id="${topic.slug}">${esc(topic.name)}</h2>${list.join('')}`;
+      return `<h2 id="${topic.slug}">${esc(topic.name)}</h2><div class="cards small">${list.join('')}</div>`;
     });
     const areas = [...region.places]
       .map((key) => places[key])
       .filter((p) => p && p.tier > 1 && !p.loose)
-      .map((p) => `<li><strong>${esc(p.name)}.</strong> ${esc(p.info)}</li>`);
+      .map((p) => `<article><h3>${esc(p.name)}</h3><p>${esc(p.info)}</p></article>`);
     const names = [...region.places].map((k) => places[k]).filter((p) => p?.tier === 2).map((p) => p.name); // prettier-ignore
-    const body = `<div class="lead"><div><p>${count(written.length, 'guide entry covers', 'guide entries cover')} this area, and the map marks ${count(all.length, 'location')} here in total. Pick a name for the full directions.</p>
+    const intro = `<p>${count(written.length, 'guide entry covers', 'guide entries cover')} this area, and the map marks ${count(all.length, 'location')} here in total. Pick a name for the full directions.</p>
 ${pageButton(REGION_PAGES[i].slug, 'Explore this area on the map')}
-${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filter((p) => t.categories.includes(p.cat)).length })).filter((t) => t.n))}</div>
-${drawMap(
-  written,
-  all.filter((p) => p.imported),
-  `Map of ${region.name}`,
-  '#ffb84d',
-  true,
-)}</div>
-${sections.join('')}
-<h2>Places in the area</h2><ul>${areas.join('')}</ul>
+${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filter((p) => t.categories.includes(p.cat)).length })).filter((t) => t.n))}`;
+    const aside = drawMap(UP, written, all.filter((p) => p.imported), `Map of ${region.name}`, '#ffb84d'); // prettier-ignore
+    const body = `${sections.join('')}
+<h2>Places in the area</h2><div class="cards small">${areas.join('')}</div>
 <h2>Other areas</h2>${regionLinks('../', i)}`;
     return {
       path: `${path}index.html`,
@@ -241,6 +238,8 @@ ${sections.join('')}
         ),
         heading: `GTA 6 locations: ${region.name}`,
         crumbs: [GUIDES],
+        intro,
+        aside,
         body,
         schema: [itemList(path, written)],
       }),
@@ -256,8 +255,10 @@ ${sections.join('')}
         'Free GTA 6 guides to named guns, safe codes, rare cars, banks, stash houses and collectibles, each linked to its spot on an interactive map of Leonida.',
       heading: 'GTA 6 location guides',
       crumbs: [],
-      body: `<p>Directions, codes and warnings for the things worth finding in Leonida. Every entry links to its spot on the <a href="../">interactive map</a>, where you can filter, search and keep track of what you've found.</p>
-<h2>By what you're looking for</h2>${topicLinks()}<h2>By area</h2>${regionLinks('')}`,
+      intro: `<p>Directions, codes and warnings for the things worth finding in Leonida. Every entry links to its spot on the map, where you can filter, search and keep track of what you've found.</p>
+<p><a class="to-map main" href="../">${MARKER}Open the interactive map</a></p>`,
+      aside: drawMap('../', [], [], 'Map of Leonida', '#ffb84d'),
+      body: `<h2>By what you're looking for</h2>${topicLinks()}<h2>By area</h2>${regionLinks('')}`,
     }),
   };
   const notFound: SiteFile = {
@@ -269,7 +270,8 @@ ${sections.join('')}
       heading: 'There is nothing here',
       crumbs: [],
       isHidden: true,
-      body: `<p>That page doesn't exist, or it has moved. Try <a href="${SITE.url}">the map</a> or <a href="${SITE.url}guides/">the list of guides</a>.</p>`,
+      body: '',
+      intro: `<p>That page doesn't exist, or it has moved. Try <a href="${SITE.url}">the map</a> or <a href="${SITE.url}guides/">the list of guides</a>.</p>`,
     }),
   };
 
@@ -283,8 +285,8 @@ ${sections.join('')}
         'Who made the code, lettering, location data and guides that the Afterglow GTA 6 map is built on, with their licences in full.',
       heading: 'Credits and licences',
       crumbs: [],
-      body: `<p>Afterglow stands on other people's work. Thank you to everyone here.</p>
-<h2>Used on this site</h2>${CREDITS.map((c) => `<article><h3>${link(c)}</h3><p class="soft">By ${esc(c.by)}</p><p>${esc(c.use)}</p><p class="box">${esc(c.terms)}</p></article>`).join('')}
+      intro: `<p>Afterglow stands on other people's work. Thank you to everyone here.</p>`,
+      body: `<h2>Used on this site</h2><div class="cards">${CREDITS.map((c) => `<article><h3>${link(c)}</h3><p class="soft">By ${esc(c.by)}</p><p>${esc(c.use)}</p><p class="box">${esc(c.terms)}</p></article>`).join('')}</div>
 <h2>Guides we learned from</h2><p>The written entries are in our own words, based on facts from these guides. Each entry names the ones it used.</p>
 <ul class="names">${GUIDE_SOURCES.map((s) => `<li>${link(s)}</li>`).join('')}</ul>
 <h2>Made for Afterglow</h2><p>The drawn map, its terrain and roads, the 3D buildings, the icons and the written text were made for this project. Nothing was taken from the game's files, and no game screenshots, logos or artwork are used.</p>

@@ -52,7 +52,7 @@ describe('guide pages', () => {
         if (href === '#marker' || (/^(https?|data):/.test(href) && !href.startsWith(SITE.url))) continue;
         const url = new URL(href, base);
         const [address, hash] = [url.origin + url.pathname, url.hash.slice(1)];
-        if (/\.(png|webmanifest)$/.test(address)) {
+        if (/\.(png|webp|webmanifest)$/.test(address)) {
           const file = new URL(`../../../public/${address.slice(SITE.url.length)}`, import.meta.url);
           expect(existsSync(file), `${path} links to ${href}`).toBe(true);
           continue;
@@ -122,6 +122,18 @@ describe('guide pages', () => {
     );
     // Anything new that ships to visitors needs its own credit and licence here.
     expect(Object.keys(dependencies)).toEqual(['three']);
+  });
+
+  it('puts nothing above the top bar, and gives every guide its map', () => {
+    for (const { path, content } of files.filter((f) => f.path.endsWith('.html'))) {
+      // An SVG ignores the "hidden" attribute and takes up 150 pixels.
+      const above = content.slice(content.indexOf('<body>'), content.indexOf('<header'));
+      expect(above, path).toContain('width="0" height="0"');
+      expect(above).not.toMatch(/<svg[^>]* hidden/);
+    }
+    expect(existsSync(new URL('../../../public/leonida.webp', import.meta.url))).toBe(true);
+    for (const { path, content } of pages.filter((p) => p.path.startsWith('guides/')))
+      expect(content, path).toContain('leonida.webp');
   });
 
   it('never gives the story away', () => {
