@@ -1,17 +1,19 @@
-import { CATEGORIES, GROUPS, SOURCES } from '../../data/catalogue';
+import { CATEGORIES, SOURCES } from '../../data/catalogue';
 import { CREDITS, GUIDE_SOURCES } from '../../data/credits';
 import { kindGuide } from '../../data/details';
 import { GUIDE_TOPICS, REGION_PAGES, type GuideTopic } from '../../data/guide-topics';
 import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
-import { sourceLinks } from '../../data/sites';
 import { offsetBetween, roughDistance } from '../../domain/compass';
 import type { Vec2 } from '../../domain/geometry';
-import { IMPORT_SOURCE, hasDirections, type Category, type Pin, type Video } from '../../domain/pins';
+import { IMPORT_SOURCE, hasDirections, type Pin } from '../../domain/pins';
 import type { Place, Places, Region } from '../../domain/places';
 import { esc } from '../ui/dom';
+import { entryPages, entryPaths } from './entry-pages';
 import { drawMap } from './page-map';
+import { UP, MARKER, colorOf, count, groupColor, mapLink, pageButton, pinButton, pinDetails, shorten, sourceList, stepList, tipList, videoList } from './page-parts'; // prettier-ignore
 import { renderPage, type Crumb } from './page-template';
+import { plainPages } from './plain-pages';
 
 export interface SiteFile {
   path: string;
@@ -22,34 +24,6 @@ const GUIDES: Crumb = { name: 'Guides', path: 'guides/' };
 const topicPath = ({ slug }: GuideTopic) => `guides/${slug}/`;
 const regionPath = (i: number) => `guides/${REGION_PAGES[i].slug}/`;
 const slugOf = (region: Region) => REGION_PAGES[REGIONS.indexOf(region)].slug;
-/** From any guide page back to the site's address. */
-const UP = '../../';
-
-const groupColor = (category: Category) => GROUPS.find((g) => g.id === CATEGORIES[category].g)!.color;
-const colorOf = (pin: Pin) => groupColor(pin.cat);
-const mapLink = (pin: Pin) => `${UP}#pin=${encodeURIComponent(pin.id)}`;
-/** The way back to the map, always beside the thing it shows. */
-const pinButton = (pin: Pin) =>
-  `<a class="to-map" href="${mapLink(pin)}" aria-label="Show ${esc(pin.name)} on the map">${MARKER}Show on map</a>`;
-/** Drawn once in the page template, then reused, because some pages have hundreds. */
-const MARKER = '<svg aria-hidden="true"><use href="#marker"/></svg>';
-/** Opens the map with only this page's locations in view. */
-const pageButton = (slug: string, text: string) =>
-  `<p><a class="to-map main" href="${UP}#show=${slug}">${MARKER}${esc(text)}</a></p>`;
-const sourceList = (sources: readonly string[]) =>
-  sourceLinks(sources).map(({ name, url }) => `<a href="${esc(url)}" rel="noreferrer">${esc(name)}</a>`).join(', '); // prettier-ignore
-const videoList = (videos: readonly Video[] = []) =>
-  videos.length
-    ? `<ul class="videos" aria-label="Videos">${videos.map((v) => `<li>▶ <a href="https://www.youtube.com/watch?v=${esc(v.id)}${v.start ? `&amp;t=${v.start}s` : ''}" rel="noreferrer">${esc(v.title)}</a> <span>${esc(v.channel)}</span></li>`).join('')}</ul>`
-    : '';
-const tipList = (tips: readonly string[] = []) =>
-  tips.length ? `<ul class="tips">${tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
-const count = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-/** Cuts at a word, so a description never ends halfway through one. */
-const shorten = (text: string, most: number) =>
-  text.length <= most ? text : `${text.slice(0, text.lastIndexOf(' ', most - 1)).replace(/[,;:.]$/, '')}…`;
-
 /** Builds the pages search engines read. They use the same data as the map, so the two always agree. */
 export function buildGuidePages(
   allPins: readonly Pin[],
@@ -66,6 +40,10 @@ export function buildGuidePages(
     return `About ${roughDistance(metres)} ${direction} of the middle of ${place.name}`;
   };
   const topicOf = (pin: Pin) => GUIDE_TOPICS.find((t) => t.categories.includes(pin.cat));
+  const paths = entryPaths(pins, places);
+  /** The name, linked to a page of its own where there is one. */
+  const nameOf = (pin: Pin) =>
+    paths.has(pin.id) ? `<a href="${UP}${paths.get(pin.id)}">${esc(pin.name)}</a>` : esc(pin.name);
 
   /** What lies at a site, and which way to swim for it. */
   const partsTable = (site: Pin) => {
@@ -88,15 +66,10 @@ export function buildGuidePages(
     const facts = [where, pin.chapter && `from Chapter ${pin.chapter}`].filter(Boolean).join(', ');
 
     const table = partsTable(pin);
-    return `<article id="${esc(pin.id)}"${table ? ' class="full"' : ''}><div class="head"><div><h3>${esc(pin.name)}</h3><p class="soft">${esc(facts)}</p></div>${pinButton(pin)}</div>
+    return `<article id="${esc(pin.id)}"${table ? ' class="full"' : ''}><div class="head"><div><h3>${nameOf(pin)}</h3><p class="soft">${esc(facts)}</p></div>${pinButton(pin)}</div>
 ${pin.description ? `<p>${esc(pin.description)}</p>` : ''}
-${pin.steps.length ? `<ol>${pin.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-${pin.code ? `<p class="box code">Code: <b>${esc(pin.code)}</b></p>` : ''}
-${pin.reward ? `<p class="box"><strong>What you get:</strong> ${esc(pin.reward)}</p>` : ''}
-${pin.need ? `<p class="box"><strong>Before you go:</strong> ${esc(pin.need)}</p>` : ''}
-${tipList(pin.tips)}
-${pin.clash ? `<p class="box"><strong>Guides disagree:</strong> ${esc(pin.clash)}</p>` : ''}
-${(pin.extras ?? []).map((e) => `<h3>${esc(e.title)}</h3><p>${esc(e.description)}</p><ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`).join('')}
+${stepList(pin.steps)}
+${pinDetails(pin)}
 ${table}${videoList(pin.videos)}
 <p class="links">Sources: ${sourceList(pin.sources)}</p></article>`;
   };
@@ -194,7 +167,7 @@ ${table}${videoList(pin.videos)}
       '@type': 'ListItem',
       position: i + 1,
       name: p.name,
-      url: `${SITE.url}${path}#${p.id}`,
+      url: paths.has(p.id) ? SITE.url + paths.get(p.id) : `${SITE.url}${path}#${p.id}`,
     })),
   });
 
@@ -225,6 +198,7 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
       path: `${path}index.html`,
       content: renderPage({
         path,
+        hasPlainText: true,
         title: topic.title(written.length),
         description: shorten(topic.intro, 155),
         heading: topic.heading,
@@ -333,11 +307,12 @@ ${licences.length ? `<h2>Licences in full</h2>${licences.map(({ name, text }) =>
   };
 
   const pages = [index, ...GUIDE_TOPICS.map(topicPage), ...REGIONS.map(regionPage), credits];
-  const addresses = ['', ...pages.map((p) => p.path.replace('index.html', ''))];
+  const entries = entryPages(pins, places, paths);
+  const addresses = ['', ...[...pages, ...entries].map((p) => p.path.replace('index.html', ''))];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${addresses.map((a) => `<url><loc>${SITE.url}${a}</loc><lastmod>${SITE.updated}</lastmod></url>`).join('\n')}
 </urlset>
 `;
-  return [...pages, notFound, { path: 'sitemap.xml', content: sitemap }];
+  return [...pages, ...entries, notFound, ...plainPages(pins, places, paths), { path: 'sitemap.xml', content: sitemap }]; // prettier-ignore
 }

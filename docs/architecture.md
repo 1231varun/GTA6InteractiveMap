@@ -62,7 +62,13 @@ The guide pages are plain HTML that works without scripts. Inside the app they o
 
 ## The night view
 
+A town lights itself: `TOWN` in `shaders.ts` works out how built-up and how lively a spot is, and every material adds that light. The ground adds lamps along the roads and neon at the foot of buildings, and hotels and bars get a coloured wash and a neon roofline.
+
 From close by, street lamps, windows and headlights are separate lights. From far away they'd be far too many, so the ground shader takes over: it places points of light by how built-up each spot is and whether a road runs there, at a size that stays the same on screen.
+
+## People
+
+`domain/crowds.ts` decides where people are: on pavements, on the sand and in the water by the umbrellas, and around a dance floor outside each club and along the beaches. `people.ts` gives each one a body and a way to move. Walking, dancing and swimming happen in the vertex shader, so a crowd costs the rest of the page nothing. Sunbathers go home at night, and the dance floors fill up.
 
 ## Working offline
 

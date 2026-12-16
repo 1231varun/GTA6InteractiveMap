@@ -25,7 +25,7 @@ const SCENIC: Record<TimeOfDay, Palette> = {
     dir: [-0.78, 0.5, 0.36], night: 0.34,
   },
   night: {
-    shallow: '#2b6d86', mid: '#1b3a66', deep: '#0f1638', sand: '#756a80', grass: '#33453f', forest: '#203538', wet: '#2a3e3c',
+    shallow: '#2b6d86', mid: '#1b3a66', deep: '#0f1638', sand: '#877a7c', grass: '#33453f', forest: '#203538', wet: '#2a3e3c',
     farm: '#4b4842', city: '#383650', road: '#f0c0a6', hw: '#ff9fbe', asph: '#2d2b3c', rock: '#504a5c', fog: '#2a1f4a', sky: '#110e28', sun: '#7a7cba', amb: '#565a86',
     dir: [0.35, 0.8, -0.45], night: 1,
   },

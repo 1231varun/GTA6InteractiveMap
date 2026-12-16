@@ -46,3 +46,25 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  # Bing and the search engines that share its notices hear about changed guides at once. It only sends public
+  # addresses, and only when the guides' date is today's or yesterday's. Nothing depends on it.
+  announce:
+    needs: publish
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions: {}
+    env:
+      SITE: https://1231varun.github.io/GTA6InteractiveMap/
+      KEY: 4e037aa1fea7b0b81d925aa03eb55697
+    steps:
+      - name: Tell search engines about new guides
+        run: |
+          curl -sSf "${SITE}sitemap.xml" -o sitemap.xml
+          if ! grep -q -e "<lastmod>$(date -u +%F)" -e "<lastmod>$(date -u -d yesterday +%F)" sitemap.xml; then
+            echo "The guides haven't changed lately."; exit 0
+          fi
+          grep -o '<loc>[^<]*' sitemap.xml | cut -c6- |
+            jq -Rn --arg key "$KEY" --arg site "$SITE" \
+              '{host: "1231varun.github.io", key: $key, keyLocation: ($site + $key + ".txt"), urlList: [inputs]}' |
+            curl -sS --fail-with-body -H 'Content-Type: application/json; charset=utf-8' --data @- https://api.indexnow.org/indexnow

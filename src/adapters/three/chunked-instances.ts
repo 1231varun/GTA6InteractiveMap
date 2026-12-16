@@ -23,6 +23,8 @@ interface Options {
   shadow?: Material;
   /** Width of each chunk, in map units. */
   chunk?: number;
+  /** Room around each chunk for tall or moving things. */
+  margin?: number;
 }
 
 interface Chunk {
@@ -42,7 +44,7 @@ export class ChunkedInstances {
   private readonly chunks: Chunk[] = [];
 
   constructor(items: readonly Instance[], options: Options) {
-    const size = options.chunk ?? 120;
+    const { chunk: size = 120, margin = 34 } = options;
     const cells = new Map<string, Instance[]>();
     const at = new Vector3();
     for (const item of items) {
@@ -55,7 +57,7 @@ export class ChunkedInstances {
     for (const [key, cell] of cells) {
       const [i, j] = key.split(',').map(Number);
       const centre = new Vector3((i + 0.5) * size, 6, (j + 0.5) * size);
-      this.chunks.push(this.createChunk(cell, centre, size * 0.71 + 34, options));
+      this.chunks.push(this.createChunk(cell, centre, size * 0.71 + margin, options));
     }
   }
 

@@ -10,15 +10,17 @@
     />
     <meta
       name="description"
-      content="Free interactive map of Leonida in GTA 6, in 2D and 3D. Find guns, safe codes, rare cars, banks and collectibles, with directions and progress tracking."
+      content="Free GTA 6 interactive map of Vice City and all of Leonida, in 2D and 3D. 5,000+ locations: safe codes, guns, rare cars and collectibles, with directions."
     />
+    <meta name="robots" content="max-snippet:-1, max-image-preview:large" />
     <link rel="canonical" href="https://1231varun.github.io/GTA6InteractiveMap/" />
+    <link rel="describedby" type="text/markdown" href="llms.txt" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Afterglow" />
     <meta property="og:title" content="GTA 6 Interactive Map and Guide: 5,000+ Locations" />
     <meta
       property="og:description"
-      content="Free interactive map of Leonida in GTA 6, in 2D and 3D. Find guns, safe codes, rare cars, banks and collectibles, with directions and progress tracking."
+      content="Free GTA 6 interactive map of Vice City and all of Leonida, in 2D and 3D. 5,000+ locations: safe codes, guns, rare cars and collectibles, with directions."
     />
     <meta property="og:url" content="https://1231varun.github.io/GTA6InteractiveMap/" />
     <meta property="og:image" content="https://1231varun.github.io/GTA6InteractiveMap/share.jpg" />
@@ -29,17 +31,95 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Afterglow",
-        "alternateName": "Afterglow GTA 6 interactive map",
-        "url": "https://1231varun.github.io/GTA6InteractiveMap/",
-        "description": "Free interactive map of Leonida in GTA 6, in 2D and 3D. Find guns, safe codes, rare cars, banks and collectibles, with directions and progress tracking.",
-        "image": "https://1231varun.github.io/GTA6InteractiveMap/share.jpg",
-        "applicationCategory": "GameApplication",
-        "operatingSystem": "Any",
-        "browserRequirements": "Needs WebGL for the map",
-        "isAccessibleForFree": true,
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "Afterglow",
+            "alternateName": "Afterglow GTA 6 interactive map",
+            "url": "https://1231varun.github.io/GTA6InteractiveMap/",
+            "description": "Free interactive map of Leonida in GTA 6, in 2D and 3D. Find guns, safe codes, rare cars, banks and collectibles, with directions and progress tracking.",
+            "image": "https://1231varun.github.io/GTA6InteractiveMap/share.jpg",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Needs WebGL for the map",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "about": {
+              "@type": "VideoGame",
+              "name": "Grand Theft Auto VI",
+              "alternateName": ["GTA 6", "GTA VI"]
+            },
+            "inLanguage": "en",
+            "featureList": [
+              "2D and 3D map of Leonida, true to scale",
+              "More than 5,000 locations with filters and search",
+              "Directions, codes, rewards and video tutorials",
+              "Progress tracking without an account",
+              "Works offline"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "name": "Afterglow",
+            "alternateName": "Afterglow GTA 6 map",
+            "url": "https://1231varun.github.io/GTA6InteractiveMap/"
+          },
+          {
+            "@type": "FAQPage",
+            "url": "https://1231varun.github.io/GTA6InteractiveMap/",
+            "about": {
+              "@type": "VideoGame",
+              "name": "Grand Theft Auto VI",
+              "alternateName": ["GTA 6", "GTA VI"]
+            },
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is there a free interactive map for GTA 6?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Afterglow is a free GTA 6 (GTA VI) interactive map of the whole of Leonida, from Vice City to Mount Kalaga and the Keys. It needs no account, and it works in 2D and 3D."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What can I find on the map?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "More than 5,000 locations: named guns, safe and keypad codes, rare cars, banks, gang stash houses, collectible cards, shipwrecks, easter eggs, shops and more. Most have directions, what you get, and links to video tutorials."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How accurate are the locations?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The map is drawn to scale and uses the game's own coordinates, so most pins sit where they do in the game. A few only had a description to go by, and say so. The facts come from published fan guides, named with each entry, and haven't been checked in the game."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does it work on a phone, or without internet?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes to both. After your first visit it's saved on your device, and you can add it to your home screen. Without internet the land is a little less sharp up close."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Afterglow official?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. It's a fan project with no connection to Rockstar Games or Take-Two."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
     <meta name="theme-color" content="#0e0d1d" />
@@ -82,7 +162,7 @@
           </g>
         </svg>
         <div>
-          <h1>Afterglow</h1>
+          <strong class="brand">Afterglow</strong>
           <p>Unofficial GTA 6 map and guide</p>
         </div>
         <button id="fold" class="icon" aria-expanded="true" aria-controls="panel-body" title="Hide the panel">
@@ -130,46 +210,206 @@
     <!-- A short splash while the map loads. The introduction shows if it can't, and from the About button. -->
     <section id="welcome" class="loading" aria-labelledby="welcome-title">
       <div id="splash">
-        <svg viewBox="0 0 120 64" aria-hidden="true">
-          <g fill="none" stroke="#fff5c9" stroke-width="5" stroke-linecap="round">
-            <path d="M27 43a33 33 0 0 1 66 0" />
-            <path d="M39 43a21 21 0 0 1 42 0" opacity=".55" />
-            <path d="M8 53c9-7 17 7 26 0s17 7 26 0 17 7 26 0 17 7 26 0" />
+        <svg width="0" height="0" aria-hidden="true">
+          <defs>
+            <linearGradient id="beam">
+              <stop stop-color="#fff3c4" stop-opacity=".8" />
+              <stop offset="1" stop-color="#fff3c4" stop-opacity="0" />
+            </linearGradient>
+            <path
+              id="palm"
+              fill-rule="nonzero"
+              d="M-7 4C-4 150 -22 330 18 560L44 560C6 330 20 150 8 4ZM12.3 -2.4L22.3 -3.2L40.2 26.1ZM22.3 -3.2L12.3 -2.4L36.4 -18ZM27.6 -3.9L37.6 -3.9L56.7 30.7ZM37.6 -3.9L27.6 -3.9L56.6 -19.2ZM43 -4.2L52.9 -3.4L72 36.1ZM52.9 -3.4L43 -4.2L76.5 -18.1ZM58.3 -3.2L68.2 -1.5L86.2 42ZM68.2 -1.5L58.3 -3.2L95.7 -14.9ZM73.7 -0.8L83.4 1.6L99.5 48.1ZM83.4 1.6L73.7 -0.8L114.1 -9.8ZM89.1 2.8L98.6 6L112.1 54.2ZM98.6 6L89.1 2.8L131.4 -3.1ZM104.5 7.8L113.7 11.6L124.4 60.2ZM113.7 11.6L104.5 7.8L147.6 5.1ZM119.9 14L128.8 18.5L136.4 66ZM128.8 18.5L119.9 14L162.5 14.4ZM135.3 21.6L143.9 26.7L148.5 71.6ZM143.9 26.7L135.3 21.6L176.2 24.7ZM150.8 30.5L159 36.1L160.8 77.1ZM159 36.1L150.8 30.5L188.7 35.7ZM166.2 40.7L174.1 46.8L173.5 82.7ZM174.1 46.8L166.2 40.7L200.3 47.4ZM181.6 52.2L189.2 58.7L186.7 88.6ZM189.2 58.7L181.6 52.2L211.1 59.8ZM197 65.1L204.3 71.9L200.5 95ZM204.3 71.9L197 65.1L221.2 72.7ZM212.4 79.2L219.5 86.3L214.8 102.1ZM219.5 86.3L212.4 79.2L230.9 86.2ZM0 0L15.3 -2.6L30.6 -3.9L46 -3.9L61.3 -2.7L76.6 -0.1L91.9 3.8L107.3 8.9L122.6 15.4L137.9 23.1L153.2 32.2L168.6 42.5L183.9 54.2L199.2 67.1L214.5 81.3L229.9 96.8L229.9 100.3L214.5 84.8L199.2 70.6L183.9 57.7L168.6 46L153.2 35.7L137.9 26.6L122.6 18.9L107.3 12.4L91.9 7.3L76.6 3.4L61.3 0.8L46 -0.4L30.6 -0.4L15.3 0.9L0 3.5ZM11.4 1.2L21.1 3.7L31 37.8ZM21.1 3.7L11.4 1.2L42.2 -5.1ZM25.8 4.5L35.1 8.2L43.8 48ZM35.1 8.2L25.8 4.5L61.8 1.5ZM40.2 9.8L49.1 14.4L55.7 58.9ZM49.1 14.4L40.2 9.8L80.5 10.5ZM54.7 16.9L63.1 22.3L66.9 70.3ZM63.1 22.3L54.7 16.9L98.1 21.7ZM69.1 25.9L77 32L78 82ZM77 32L69.1 25.9L114.4 34.6ZM83.6 36.7L91 43.3L89.1 94ZM91 43.3L83.6 36.7L129.4 48.9ZM98 49.3L105 56.5L100.5 106.3ZM105 56.5L98 49.3L143.2 64.5ZM112.4 63.8L119 71.4L112.3 119ZM119 71.4L112.4 63.8L155.9 81.1ZM126.8 80.2L133 88L124.7 132.2ZM133 88L126.8 80.2L167.6 98.6ZM141.2 98.3L147 106.5L137.8 146.1ZM147 106.5L141.2 98.3L178.4 117.2ZM155.6 118.3L161.1 126.7L151.4 160.9ZM161.1 126.7L155.6 118.3L188.4 136.6ZM170 140.1L175.2 148.7L165.6 176.6ZM175.2 148.7L170 140.1L197.9 157.1ZM184.4 163.8L189.3 172.5L180.3 193.6ZM189.3 172.5L184.4 163.8L206.9 178.7ZM198.8 189.3L203.4 198.1L195.6 212.1ZM203.4 198.1L198.8 189.3L215.7 201.5ZM0 0L14.3 1.9L28.6 5.6L42.9 11.2L57.2 18.5L71.5 27.7L85.8 38.7L100.1 51.5L114.4 66.1L128.7 82.5L143 100.8L157.3 120.8L171.6 142.7L185.9 166.4L200.2 191.9L214.5 219.2L214.5 222.7L200.2 195.4L185.9 169.9L171.6 146.2L157.3 124.3L143 104.3L128.7 86L114.4 69.6L100.1 55L85.8 42.2L71.5 31.2L57.2 22L42.9 14.7L28.6 9.1L14.3 5.4L0 3.5ZM10.1 -6.9L18.7 -11.9L43.7 7.9ZM18.7 -11.9L10.1 -6.9L21.6 -30.5ZM22.7 -14.3L31.6 -18.8L59.7 4.8ZM31.6 -18.8L22.7 -14.3L37.5 -39.9ZM35.2 -20.8L44.5 -24.7L74.6 2.9ZM44.5 -24.7L35.2 -20.8L53.7 -47.4ZM47.8 -26.3L57.3 -29.5L88.4 1.9ZM57.3 -29.5L47.8 -26.3L70.1 -52.9ZM60.4 -30.7L70.1 -33.2L100.9 1.5ZM70.1 -33.2L60.4 -30.7L86.2 -56.5ZM73.1 -34.2L82.9 -35.8L112.2 1.6ZM82.9 -35.8L73.1 -34.2L102 -58ZM85.7 -36.6L95.7 -37.5L122.4 1.8ZM95.7 -37.5L85.7 -36.6L117 -57.8ZM98.4 -37.9L108.4 -38L131.7 1.9ZM108.4 -38L98.4 -37.9L131.2 -55.9ZM111 -38.3L121 -37.6L140.3 1.7ZM121 -37.6L111 -38.3L144.3 -52.6ZM123.7 -37.6L133.6 -36.1L148.6 1.2ZM133.6 -36.1L123.7 -37.6L156.2 -48.1ZM136.4 -35.9L146.2 -33.6L156.7 0.2ZM146.2 -33.6L136.4 -35.9L166.9 -42.9ZM149.2 -33.1L158.7 -30.1L165.1 -0.9ZM158.7 -30.1L149.2 -33.1L176.5 -36.9ZM161.9 -29.3L171.2 -25.6L173.8 -2.2ZM171.2 -25.6L161.9 -29.3L185.1 -30.6ZM174.7 -24.4L183.7 -20.1L183.1 -3.4ZM183.7 -20.1L174.7 -24.4L192.9 -23.9ZM0 0L12.7 -8.4L25.3 -15.7L38 -22L50.7 -27.2L63.3 -31.5L76 -34.7L88.7 -36.8L101.4 -38L114 -38.1L126.7 -37.2L139.4 -35.2L152 -32.2L164.7 -28.2L177.4 -23.1L190 -17.1L190 -13.6L177.4 -19.6L164.7 -24.7L152 -28.7L139.4 -31.7L126.7 -33.7L114 -34.6L101.4 -34.5L88.7 -33.3L76 -31.2L63.3 -28L50.7 -23.7L38 -18.5L25.3 -12.2L12.7 -4.9L0 3.5ZM6.4 -9.7L12.4 -17.7L39.7 -8.8ZM12.4 -17.7L6.4 -9.7L4.2 -35.2ZM14.5 -20.9L20.8 -28.6L52.2 -17.8ZM20.8 -28.6L14.5 -20.9L13.6 -49.4ZM22.6 -31L29.3 -38.4L63.8 -25.2ZM29.3 -38.4L22.6 -31L23.7 -61.9ZM30.7 -40.1L37.9 -47.1L74.5 -31.1ZM37.9 -47.1L30.7 -40.1L34.4 -72.6ZM38.7 -48.2L46.4 -54.6L84.1 -35.6ZM46.4 -54.6L38.7 -48.2L45.7 -81.4ZM46.8 -55.3L54.9 -61.1L92.4 -38.9ZM54.9 -61.1L46.8 -55.3L57.3 -88.2ZM54.9 -61.3L63.5 -66.4L99.4 -41.2ZM63.5 -66.4L54.9 -61.3L69.2 -92.8ZM62.9 -66.4L72 -70.6L105 -42.7ZM72 -70.6L62.9 -66.4L81 -95.2ZM71 -70.5L80.5 -73.6L109.3 -43.9ZM80.5 -73.6L71 -70.5L92.2 -95.6ZM79.1 -73.5L88.9 -75.5L112.5 -45.2ZM88.9 -75.5L79.1 -73.5L102.6 -94ZM87.3 -75.6L97.2 -76.3L114.9 -46.9ZM97.2 -76.3L87.3 -75.6L111.6 -91ZM95.5 -76.6L105.5 -76.1L117.1 -49.2ZM105.5 -76.1L95.5 -76.6L119.1 -86.9ZM103.7 -76.5L113.6 -74.8L119.6 -52.3ZM113.6 -74.8L103.7 -76.5L125 -82.3ZM112 -75.4L121.6 -72.5L122.9 -55.8ZM121.6 -72.5L112 -75.4L129.5 -77.5ZM0 0L8.2 -12.1L16.4 -23.2L24.6 -33.2L32.8 -42.2L41 -50.1L49.2 -57L57.4 -62.9L65.6 -67.7L73.9 -71.4L82.1 -74.1L90.3 -75.8L98.5 -76.4L106.7 -76L114.9 -74.5L123.1 -72L123.1 -68.5L114.9 -71L106.7 -72.5L98.5 -72.9L90.3 -72.3L82.1 -70.6L73.9 -67.9L65.6 -64.2L57.4 -59.4L49.2 -53.5L41 -46.6L32.8 -38.7L24.6 -29.7L16.4 -19.7L8.2 -8.6L0 3.5ZM2 -10L4.1 -19.8L29.2 -22.2ZM4.1 -19.8L2 -10L-14.1 -31.6ZM4.5 -22L6.9 -31.8L35.5 -34.7ZM6.9 -31.8L4.5 -22L-13 -46.3ZM7.1 -33L9.6 -42.7L41.4 -45.8ZM9.6 -42.7L7.1 -33L-11.2 -59.7ZM9.6 -43L12.4 -52.6L46.6 -55.4ZM12.4 -52.6L9.6 -43L-8.8 -71.6ZM12.2 -52L15.3 -61.5L51.3 -63.4ZM15.3 -61.5L12.2 -52L-5.5 -82.1ZM14.7 -60L18.2 -69.3L55.1 -69.8ZM18.2 -69.3L14.7 -60L-1.4 -91.2ZM17.1 -66.9L21.2 -76.1L58.3 -74.5ZM21.2 -76.1L17.1 -66.9L3.6 -98.6ZM19.6 -73L24.3 -81.8L60.6 -77.4ZM24.3 -81.8L19.6 -73L9.6 -104.5ZM21.9 -78L27.5 -86.4L62 -78.4ZM27.5 -86.4L21.9 -78L16.7 -108.7ZM24.2 -82.2L30.9 -89.7L62.1 -77.3ZM30.9 -89.7L24.2 -82.2L25.1 -110.8ZM26.4 -85.6L34.5 -91.5L60.5 -74.4ZM34.5 -91.5L26.4 -85.6L34.5 -110.2ZM28.6 -88.3L38.1 -91.5L56.1 -70.4ZM38.1 -91.5L28.6 -88.3L44 -106.1ZM31.1 -90.3L41.1 -89.8L49.3 -68.3ZM41.1 -89.8L31.1 -90.3L50.6 -98.8ZM33.9 -91.2L43.1 -87.3L43.1 -70.5ZM43.1 -87.3L33.9 -91.2L52 -91.4ZM0 0L2.6 -13L5.2 -24.9L7.9 -35.9L10.5 -45.9L13.1 -54.8L15.7 -62.8L18.3 -69.7L21 -75.6L23.6 -80.5L26.2 -84.5L28.8 -87.4L31.4 -89.3L34.1 -90.2L36.7 -90L39.3 -88.9L39.3 -85.4L36.7 -86.5L34.1 -86.7L31.4 -85.8L28.8 -83.9L26.2 -81L23.6 -77L21 -72.1L18.3 -66.2L15.7 -59.3L13.1 -51.3L10.5 -42.4L7.9 -32.4L5.2 -21.4L2.6 -9.5L0 3.5ZM-2.4 -9.7L-5.2 -19.3L11.8 -32.2ZM-5.2 -19.3L-2.4 -9.7L-30.8 -20.2ZM-5.6 -21.3L-8.6 -30.8L9.7 -46.6ZM-8.6 -30.8L-5.6 -21.3L-38 -32ZM-8.8 -31.9L-12 -41.4L6.9 -59.8ZM-12 -41.4L-8.8 -31.9L-44.6 -42.3ZM-12 -41.6L-15.5 -50.9L3.4 -71.5ZM-15.5 -50.9L-12 -41.6L-50.7 -51.1ZM-15.1 -50.2L-19 -59.4L-1 -81.7ZM-19 -59.4L-15.1 -50.2L-56 -58.3ZM-18.2 -57.9L-22.6 -66.9L-6.3 -90.5ZM-22.6 -66.9L-18.2 -57.9L-60.6 -63.8ZM-21.3 -64.7L-26.3 -73.3L-12.4 -97.6ZM-26.3 -73.3L-21.3 -64.7L-64.3 -67.7ZM-24.3 -70.5L-30.1 -78.7L-19.6 -102.9ZM-30.1 -78.7L-24.3 -70.5L-67 -69.9ZM-27.3 -75.4L-34 -82.8L-27.7 -106.3ZM-34 -82.8L-27.3 -75.4L-68.5 -70.2ZM-30.3 -79.4L-38 -85.8L-36.7 -107.4ZM-38 -85.8L-30.3 -79.4L-68.5 -68.9ZM-33.2 -82.6L-42 -87.2L-46 -105.7ZM-42 -87.2L-33.2 -82.6L-66.5 -66.5ZM-36.2 -85L-45.9 -87.2L-54.2 -101ZM-45.9 -87.2L-36.2 -85L-62.4 -64.2ZM-39.4 -86.7L-49.3 -85.8L-59.4 -94.4ZM-49.3 -85.8L-39.4 -86.7L-56.9 -64ZM-42.8 -87.2L-52.1 -83.6L-60.7 -88.1ZM-52.1 -83.6L-42.8 -87.2L-52.6 -66.9ZM-0 0L-3.3 -12.6L-6.5 -24.2L-9.8 -34.8L-13 -44.4L-16.3 -53L-19.5 -60.6L-22.8 -67.3L-26.1 -72.9L-29.3 -77.6L-32.6 -81.3L-35.8 -84L-39.1 -85.7L-42.4 -86.4L-45.6 -86.2L-48.9 -84.9L-48.9 -81.4L-45.6 -82.7L-42.4 -82.9L-39.1 -82.2L-35.8 -80.5L-32.6 -77.8L-29.3 -74.1L-26.1 -69.4L-22.8 -63.8L-19.5 -57.1L-16.3 -49.5L-13 -40.9L-9.8 -31.3L-6.5 -20.7L-3.3 -9.1L-0 3.5ZM-6.9 -9L-13.5 -16.6L-7.3 -34.6ZM-13.5 -16.6L-6.9 -9L-40.7 -5.6ZM-15.7 -19.4L-22.7 -26.6L-17.9 -47.9ZM-22.7 -26.6L-15.7 -19.4L-53.8 -13.3ZM-24.5 -28.8L-31.9 -35.6L-29.1 -59.5ZM-31.9 -35.6L-24.5 -28.8L-66 -19.5ZM-33.3 -37.2L-41.1 -43.5L-40.9 -69.2ZM-41.1 -43.5L-33.3 -37.2L-77.2 -24.3ZM-42.1 -44.6L-50.3 -50.3L-53.1 -77ZM-50.3 -50.3L-42.1 -44.6L-87.2 -27.8ZM-50.8 -50.9L-59.5 -56L-65.6 -82.6ZM-59.5 -56L-50.8 -50.9L-95.8 -30.3ZM-59.6 -56.3L-68.7 -60.5L-78 -86.2ZM-68.7 -60.5L-59.6 -56.3L-103.2 -31.9ZM-68.4 -60.7L-77.9 -64L-90.2 -87.6ZM-77.9 -64L-68.4 -60.7L-109.2 -33.1ZM-77.2 -64.1L-87 -66.4L-101.6 -87.2ZM-87 -66.4L-77.2 -64.1L-113.9 -34.2ZM-86.1 -66.5L-96 -67.7L-112 -85ZM-96 -67.7L-86.1 -66.5L-117.8 -35.4ZM-95 -67.9L-105 -68L-121 -81.5ZM-105 -68L-95 -67.9L-121.1 -37.2ZM-103.9 -68.3L-113.8 -67.2L-128.5 -77.2ZM-113.8 -67.2L-103.9 -68.3L-124.3 -39.6ZM-112.9 -67.6L-122.6 -65.4L-134.7 -72.4ZM-122.6 -65.4L-112.9 -67.6L-127.9 -42.6ZM-121.9 -65.9L-131.3 -62.6L-139.6 -67.4ZM-131.3 -62.6L-121.9 -65.9L-132.2 -45.9ZM-0 0L-8.9 -11.3L-17.8 -21.6L-26.7 -30.8L-35.6 -39.1L-44.5 -46.3L-53.4 -52.4L-62.3 -57.6L-71.3 -61.7L-80.2 -64.8L-89.1 -66.9L-98 -67.9L-106.9 -68L-115.8 -66.9L-124.7 -64.9L-133.6 -61.9L-133.6 -58.4L-124.7 -61.4L-115.8 -63.4L-106.9 -64.5L-98 -64.4L-89.1 -63.4L-80.2 -61.3L-71.3 -58.2L-62.3 -54.1L-53.4 -48.9L-44.5 -42.8L-35.6 -35.6L-26.7 -27.3L-17.8 -18.1L-8.9 -7.8L-0 3.5ZM-10.7 -6.2L-19.7 -10.6L-24.5 -28.9ZM-19.7 -10.6L-10.7 -6.2L-43.8 11ZM-24 -12.9L-33.2 -16.6L-41.4 -37.2ZM-33.2 -16.6L-24 -12.9L-60.2 9ZM-37.3 -18.5L-46.8 -21.6L-58.5 -43.5ZM-46.8 -21.6L-37.3 -18.5L-75.5 8.2ZM-50.6 -23.1L-60.3 -25.5L-75.6 -47.9ZM-60.3 -25.5L-50.6 -23.1L-89.7 8.1ZM-63.9 -26.7L-73.8 -28.4L-92.4 -50.3ZM-73.8 -28.4L-63.9 -26.7L-102.6 8.6ZM-77.2 -29.2L-87.2 -30.2L-108.7 -50.8ZM-87.2 -30.2L-77.2 -29.2L-114.5 9.4ZM-90.6 -30.7L-100.6 -30.9L-124.2 -49.6ZM-100.6 -30.9L-90.6 -30.7L-125.3 10.2ZM-104 -31.2L-114 -30.6L-138.7 -46.8ZM-114 -30.6L-104 -31.2L-135.3 10.9ZM-117.4 -30.6L-127.3 -29.2L-152.1 -42.7ZM-127.3 -29.2L-117.4 -30.6L-144.7 11.2ZM-130.8 -29L-140.6 -26.9L-164.4 -37.5ZM-140.6 -26.9L-130.8 -29L-153.9 11.2ZM-144.2 -26.3L-153.8 -23.5L-175.5 -31.6ZM-153.8 -23.5L-144.2 -26.3L-163 10.9ZM-157.6 -22.6L-167 -19.1L-185.5 -25ZM-167 -19.1L-157.6 -22.6L-172.3 10.3ZM-171.1 -17.8L-180.2 -13.7L-194.6 -18ZM-180.2 -13.7L-171.1 -17.8L-182.1 9.8ZM-184.6 -12L-193.4 -7.3L-203 -10.7ZM-193.4 -7.3L-184.6 -12L-192.4 9.4ZM-0 0L-13.4 -7.5L-26.7 -14L-40.1 -19.4L-53.5 -23.8L-66.9 -27.2L-80.2 -29.5L-93.6 -30.8L-107 -31L-120.3 -30.2L-133.7 -28.3L-147.1 -25.5L-160.5 -21.5L-173.8 -16.6L-187.2 -10.6L-200.6 -3.5L-200.6 -0L-187.2 -7.1L-173.8 -13.1L-160.5 -18L-147.1 -22L-133.7 -24.8L-120.3 -26.7L-107 -27.5L-93.6 -27.3L-80.2 -26L-66.9 -23.7L-53.5 -20.3L-40.1 -15.9L-26.7 -10.5L-13.4 -4L-0 3.5ZM-11.7 -1.4L-21.7 -1.3L-37.8 -14.8ZM-21.7 -1.3L-11.7 -1.4L-37.6 29.5ZM-26.3 -1.6L-36.3 -0.6L-57.7 -13.8ZM-36.3 -0.6L-26.3 -1.6L-52.6 35.9ZM-41 -0.4L-50.8 1.6L-77.1 -10.4ZM-50.8 1.6L-41 -0.4L-66.5 43ZM-55.7 2.3L-65.3 5.1L-95.7 -4.8ZM-65.3 5.1L-55.7 2.3L-79.3 50.6ZM-70.5 6.4L-79.8 10L-113.2 2.6ZM-79.8 10L-70.5 6.4L-91.3 58.3ZM-85.2 11.9L-94.2 16.3L-129.5 11.7ZM-94.2 16.3L-85.2 11.9L-102.9 66ZM-100 18.9L-108.6 23.9L-144.6 22ZM-108.6 23.9L-100 18.9L-114.3 73.6ZM-114.8 27.3L-123 32.9L-158.4 33.4ZM-123 32.9L-114.8 27.3L-125.8 81ZM-129.5 37.2L-137.4 43.3L-171 45.6ZM-137.4 43.3L-129.5 37.2L-137.5 88.5ZM-144.3 48.5L-151.8 55.1L-182.5 58.5ZM-151.8 55.1L-144.3 48.5L-149.6 96ZM-159.1 61.2L-166.2 68.2L-193.2 72.1ZM-166.2 68.2L-159.1 61.2L-162.3 103.9ZM-173.8 75.4L-180.6 82.7L-203.1 86.4ZM-180.6 82.7L-173.8 75.4L-175.5 112.2ZM-188.6 91L-195.1 98.6L-212.4 101.4ZM-195.1 98.6L-188.6 91L-189.3 121.2ZM-203.3 108L-209.5 115.9L-221.4 117.1ZM-209.5 115.9L-203.3 108L-203.6 131.1ZM-0 0L-14.7 -1.3L-29.3 -1.3L-44 0.2L-58.6 3.1L-73.3 7.5L-87.9 13.2L-102.6 20.4L-117.2 29L-131.9 39L-146.6 50.4L-161.2 63.3L-175.9 77.6L-190.5 93.3L-205.2 110.4L-219.8 128.9L-219.8 132.4L-205.2 113.9L-190.5 96.8L-175.9 81.1L-161.2 66.8L-146.6 53.9L-131.9 42.5L-117.2 32.5L-102.6 23.9L-87.9 16.7L-73.3 11L-58.6 6.6L-44 3.7L-29.3 2.2L-14.7 2.2L-0 3.5ZM-10.7 1.8L-20.2 5.1L-42.5 -2ZM-20.2 5.1L-10.7 1.8L-28.2 39.8ZM-24.4 6.2L-33.4 10.5L-61.3 5.8ZM-33.4 10.5L-24.4 6.2L-39.8 50.9ZM-38 12.3L-46.6 17.6L-79 16.1ZM-46.6 17.6L-38 12.3L-50.6 62.5ZM-51.7 20.4L-59.7 26.4L-95.5 28.3ZM-59.7 26.4L-51.7 20.4L-61 74.6ZM-65.4 30.3L-72.9 36.9L-110.8 42.1ZM-72.9 36.9L-65.4 30.3L-71.3 86.9ZM-79.1 42.1L-86.1 49.2L-124.9 57.2ZM-86.1 49.2L-79.1 42.1L-81.8 99.6ZM-92.8 55.7L-99.3 63.2L-137.7 73.5ZM-99.3 63.2L-92.8 55.7L-92.6 112.7ZM-106.4 71.2L-112.6 79.1L-149.5 90.8ZM-112.6 79.1L-106.4 71.2L-104 126.2ZM-120.1 88.5L-125.8 96.6L-160.4 109ZM-125.8 96.6L-120.1 88.5L-115.9 140.3ZM-133.7 107.6L-139.1 116L-170.4 128.2ZM-139.1 116L-133.7 107.6L-128.4 155.2ZM-147.3 128.6L-152.4 137.2L-179.7 148.3ZM-152.4 137.2L-147.3 128.6L-141.6 170.9ZM-161 151.4L-165.8 160.2L-188.4 169.5ZM-165.8 160.2L-161 151.4L-155.3 187.7ZM-174.6 176L-179.1 184.9L-196.7 191.8ZM-179.1 184.9L-174.6 176L-169.6 205.7ZM-188.2 202.5L-192.5 211.5L-204.8 215.4ZM-192.5 211.5L-188.2 202.5L-184.3 225.2ZM-0 0L-13.5 2.8L-27.1 7.4L-40.6 13.9L-54.1 22.2L-67.7 32.3L-81.2 44.2L-94.7 58L-108.3 73.5L-121.8 90.9L-135.3 110.1L-148.9 131.2L-162.4 154L-175.9 178.7L-189.5 205.2L-203 233.5L-203 237L-189.5 208.7L-175.9 182.2L-162.4 157.5L-148.9 134.7L-135.3 113.6L-121.8 94.4L-108.3 77L-94.7 61.5L-81.2 47.7L-67.7 35.8L-54.1 25.7L-40.6 17.4L-27.1 10.9L-13.5 6.3L-0 3.5ZM7.4 -3.2L17.3 -4.8L36.8 22.9ZM17.3 -4.8L7.4 -3.2L29.3 -20.8ZM17.7 -5.5L27.7 -5.4L46.4 29.5ZM27.7 -5.4L17.7 -5.5L47 -20.4ZM28.1 -5.9L37.9 -4L53.7 37.4ZM37.9 -4L28.1 -5.9L64.1 -16.1ZM38.6 -4.4L48 -0.9L59.4 45.5ZM48 -0.9L38.6 -4.4L79.7 -8.5ZM49.1 -0.9L57.9 4L64.4 53.5ZM57.9 4L49.1 -0.9L93.5 1.3ZM59.7 4.6L67.7 10.5L69.4 61.2ZM67.7 10.5L59.7 4.6L105.4 12.5ZM70.3 12L77.6 18.8L75.1 68.7ZM77.6 18.8L70.3 12L115.6 24.8ZM80.8 21.3L87.5 28.8L81.6 76.5ZM87.5 28.8L80.8 21.3L124.4 37.7ZM91.3 32.6L97.5 40.5L89.1 84.7ZM97.5 40.5L91.3 32.6L132.1 51.3ZM101.8 45.9L107.5 54.1L97.5 93.6ZM107.5 54.1L101.8 45.9L138.8 65.5ZM112.3 61L117.5 69.6L106.9 103.4ZM117.5 69.6L112.3 61L144.8 80.5ZM122.8 78L127.6 86.8L117.1 114.3ZM127.6 86.8L122.8 78L150.2 96.3ZM133.3 97L137.7 106L128 126.6ZM137.7 106L133.3 97L155.3 113.1ZM143.7 117.8L147.8 126.9L139.5 140.4ZM147.8 126.9L143.7 117.8L160.2 131.1ZM0 0L10.4 -3.7L20.7 -5.4L31.1 -5.3L41.4 -3.3L51.8 0.6L62.1 6.3L72.5 14L82.8 23.6L93.2 35L103.5 48.3L113.9 63.6L124.2 80.7L134.6 99.7L144.9 120.6L155.3 143.4L155.3 146.9L144.9 124.1L134.6 103.2L124.2 84.2L113.9 67.1L103.5 51.8L93.2 38.5L82.8 27.1L72.5 17.5L62.1 9.8L51.8 4.1L41.4 0.2L31.1 -1.8L20.7 -1.9L10.4 -0.2L0 3.5ZM-7.3 -2.5L-17.3 -3.4L-31.4 -18.3ZM-17.3 -3.4L-7.3 -2.5L-35.2 25.9ZM-17.7 -4L-27.6 -3L-48.9 -16.3ZM-27.6 -3L-17.7 -4L-44.1 33.3ZM-28.1 -3.5L-37.7 -0.8L-65.7 -10.6ZM-37.7 -0.8L-28.1 -3.5L-50.9 41.8ZM-38.6 -1.1L-47.7 3.2L-80.8 -2ZM-47.7 3.2L-38.6 -1.1L-56.4 50.3ZM-49.2 3.4L-57.6 8.8L-94.1 8.6ZM-57.6 8.8L-49.2 3.4L-61.5 58.7ZM-59.7 9.8L-67.4 16.2L-105.6 20.5ZM-67.4 16.2L-59.7 9.8L-66.8 66.9ZM-70.3 18.2L-77.3 25.4L-115.5 33.3ZM-77.3 25.4L-70.3 18.2L-72.8 75.2ZM-80.8 28.6L-87.2 36.3L-124.1 46.8ZM-87.2 36.3L-80.8 28.6L-79.7 83.7ZM-91.3 40.9L-97.1 49L-131.7 61ZM-97.1 49L-91.3 40.9L-87.5 92.8ZM-101.8 55.2L-107.1 63.6L-138.4 76ZM-107.1 63.6L-101.8 55.2L-96.3 102.7ZM-112.2 71.4L-117.2 80.1L-144.4 91.7ZM-117.2 80.1L-112.2 71.4L-105.9 113.6ZM-122.7 89.5L-127.2 98.4L-149.8 108.3ZM-127.2 98.4L-122.7 89.5L-116.3 125.6ZM-133.1 109.5L-137.4 118.5L-154.9 126ZM-137.4 118.5L-133.1 109.5L-127.3 139ZM-143.5 131.4L-147.5 140.6L-159.8 144.9ZM-147.5 140.6L-143.5 131.4L-139 154ZM-0 0L-10.3 -2.8L-20.7 -3.7L-31 -2.7L-41.3 0.2L-51.7 5L-62 11.7L-72.4 20.4L-82.7 30.9L-93 43.4L-103.4 57.7L-113.7 74L-124 92.1L-134.4 112.2L-144.7 134.2L-155 158.1L-155 161.6L-144.7 137.7L-134.4 115.7L-124 95.6L-113.7 77.5L-103.4 61.2L-93 46.9L-82.7 34.4L-72.4 23.9L-62 15.2L-51.7 8.5L-41.3 3.7L-31 0.8L-20.7 -0.2L-10.3 0.7L-0 3.5Z"
+            />
+          </defs>
+        </svg>
+        <i class="stars"></i>
+        <i class="sun"></i>
+        <svg class="skyline" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <path
+            d="M0 300V210H10V194H21V184H28V160h2V184H37V194H48V210H58V300zM64 300V182h46V300zM116 300V198q0-8 8-8H180q8 0 8 8V300zM194 300V210h38V300zM232 300V144q0-8 8-8H282q8 0 8 8V300zM290 300V233h46V300zM336 300V153h72V300zM410 300V183h38V300zM454 300V211h38V300zM498 300V160H508V144H519V134H526V110h2V134H535V144H546V160H556V300zM556 300V229h38V300zM600 300V238q0-8 8-8H664q8 0 8 8V300zM678 300V235h58V300zM738 300V253q0-8 8-8H788q8 0 8 8V300zM796 300V233q0-8 8-8H846q8 0 8 8V300zM854 300V244q0-8 8-8H892q8 0 8 8V300zM902 300V258q0-8 8-8H940q8 0 8 8V300zM954 300V245q0-8 8-8H992q8 0 8 8V300zM1002 300V196h72V300zM1076 300V246q0-8 8-8H1114q8 0 8 8V300zM1122 300V142H1132V126H1143V116H1150V92h2V116H1159V126H1170V142H1180V300zM1182 300V168h58V300zM1242 300V223q0-8 8-8H1306q8 0 8 8V300zM1320 300V210q0-8 8-8H1350q8 0 8 8V300zM1358 300V206h72V300zM1430 300V213q0-8 8-8H1494q8 0 8 8V300zM1504 300V248q0-8 8-8H1568q8 0 8 8V300zM1578 300V221q0-8 8-8H1616q8 0 8 8V300z"
+            fill="#6a2a78"
+            opacity=".75"
+          />
+          <path
+            d="M0 300V174h96V300zM96 300V258h66V300zM162 300V178H172V162H181V152H188V128h2V152H197V162H206V178H216V300zM218 300V224h84V300zM302 300V249q0-8 8-8H390q8 0 8 8V300zM398 300V249h84V300zM482 300V249q0-8 8-8H540q8 0 8 8V300zM554 300V260h84V300zM640 300V278q0-8 8-8H686q8 0 8 8V300zM694 300V271h66V300zM760 300V264h54V300zM814 300V274q0-8 8-8H872q8 0 8 8V300zM880 300V269q0-8 8-8H938q8 0 8 8V300zM946 300V271q0-8 8-8H1034q8 0 8 8V300zM1048 300V260H1060V244H1072V234H1080V210h2V234H1090V244H1102V260H1114V300zM1116 300V166h84V300zM1202 300V223H1217V207H1232V197H1243V173h2V197H1256V207H1271V223H1286V300zM1286 300V256H1296V240H1305V230H1312V206h2V230H1321V240H1330V256H1340V300zM1342 300V264q0-8 8-8H1430q8 0 8 8V300zM1444 300V227h66V300zM1510 300V251h66V300zM1576 300V191h54V300z"
+            fill="#1f1140"
+          />
+          <path
+            d="M33 207h4v5h-4zM69 207h4v5h-4zM87 207h4v5h-4zM6 229h4v5h-4zM15 229h4v5h-4zM69 229h4v5h-4zM78 229h4v5h-4zM87 229h4v5h-4zM6 240h4v5h-4zM15 240h4v5h-4zM60 240h4v5h-4zM69 240h4v5h-4zM6 251h4v5h-4zM24 251h4v5h-4zM33 251h4v5h-4zM42 251h4v5h-4zM51 251h4v5h-4zM60 251h4v5h-4zM78 251h4v5h-4zM6 262h4v5h-4zM51 262h4v5h-4zM87 262h4v5h-4zM24 273h4v5h-4zM42 273h4v5h-4zM78 273h4v5h-4zM60 284h4v5h-4zM168 185h4v5h-4zM195 185h4v5h-4zM204 185h4v5h-4zM168 196h4v5h-4zM186 196h4v5h-4zM168 218h4v5h-4zM177 218h4v5h-4zM204 218h4v5h-4zM168 229h4v5h-4zM195 229h4v5h-4zM195 240h4v5h-4zM204 240h4v5h-4zM177 251h4v5h-4zM195 251h4v5h-4zM177 262h4v5h-4zM186 262h4v5h-4zM204 262h4v5h-4zM168 273h4v5h-4zM204 273h4v5h-4zM177 284h4v5h-4zM186 284h4v5h-4zM195 284h4v5h-4zM224 257h4v5h-4zM233 257h4v5h-4zM260 268h4v5h-4zM278 268h4v5h-4zM287 268h4v5h-4zM233 279h4v5h-4zM242 279h4v5h-4zM269 279h4v5h-4zM224 290h4v5h-4zM251 290h4v5h-4zM269 290h4v5h-4zM308 275h4v5h-4zM317 275h4v5h-4zM326 275h4v5h-4zM335 275h4v5h-4zM344 286h4v5h-4zM353 286h4v5h-4zM371 286h4v5h-4zM404 283h4v5h-4zM413 283h4v5h-4zM497 274h4v5h-4zM497 285h4v5h-4zM506 285h4v5h-4zM524 285h4v5h-4zM533 285h4v5h-4zM1063 267h4v5h-4zM1081 278h4v5h-4zM1063 289h4v5h-4zM1072 289h4v5h-4zM1090 289h4v5h-4zM1131 200h4v5h-4zM1176 200h4v5h-4zM1122 211h4v5h-4zM1140 211h4v5h-4zM1167 211h4v5h-4zM1176 211h4v5h-4zM1176 222h4v5h-4zM1185 222h4v5h-4zM1131 233h4v5h-4zM1149 244h4v5h-4zM1122 255h4v5h-4zM1158 255h4v5h-4zM1158 266h4v5h-4zM1131 277h4v5h-4zM1149 277h4v5h-4zM1131 288h4v5h-4zM1158 288h4v5h-4zM1176 288h4v5h-4zM1185 288h4v5h-4zM1208 241h4v5h-4zM1271 241h4v5h-4zM1208 252h4v5h-4zM1235 252h4v5h-4zM1271 252h4v5h-4zM1226 263h4v5h-4zM1244 263h4v5h-4zM1253 263h4v5h-4zM1271 263h4v5h-4zM1208 274h4v5h-4zM1262 274h4v5h-4zM1217 285h4v5h-4zM1328 263h4v5h-4zM1292 274h4v5h-4zM1301 274h4v5h-4zM1310 274h4v5h-4zM1319 274h4v5h-4zM1301 285h4v5h-4zM1319 285h4v5h-4zM1328 285h4v5h-4zM1357 290h4v5h-4zM1366 290h4v5h-4zM1420 290h4v5h-4zM1459 261h4v5h-4zM1468 283h4v5h-4zM1495 283h4v5h-4zM1516 285h4v5h-4zM1525 285h4v5h-4zM1543 285h4v5h-4zM1552 285h4v5h-4zM1582 224h4v5h-4zM1609 224h4v5h-4zM1582 235h4v5h-4zM1591 235h4v5h-4zM1609 235h4v5h-4zM1618 235h4v5h-4zM1609 257h4v5h-4zM1591 268h4v5h-4zM1609 268h4v5h-4zM1582 279h4v5h-4zM1609 279h4v5h-4zM1618 290h4v5h-4z"
+            fill="#ffcf8a"
+            opacity=".85"
+          />
+          <g fill="none" stroke-width="2.4" stroke-linecap="round">
+            <path d="M165 182H213M557 290H635M697 301H757M1345 286H1435" stroke="#ff4fa3" />
+            <path d="M221 254H299M401 279H479M817 296H877M1289 260H1337" stroke="#3fe0ff" />
+            <path d="M485 271H545M949 293H1039M1119 196H1197M1205 227H1283M1447 257H1507" stroke="#ffd166" />
           </g>
         </svg>
-        <strong>Afterglow</strong>
-        <span role="status">Drawing the map…</span>
-        <progress aria-hidden="true" hidden></progress>
+        <div class="sea"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="drive">
+          <svg class="palms" viewBox="0 0 3200 460" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+            <g id="grove" fill="#170c30">
+              <use href="#palm" transform="translate(150 117) scale(0.62)" />
+              <use href="#palm" transform="translate(520 38) scale(0.76)" />
+              <use href="#palm" transform="translate(930 150) scale(0.56)" />
+              <use href="#palm" transform="translate(1330 72) scale(0.7)" />
+            </g>
+            <use href="#grove" x="1600" />
+          </svg>
+          <i class="road"></i>
+          <svg class="car" viewBox="0 0 300 96" aria-hidden="true">
+            <path d="M289 58 440 44V94L289 67z" fill="url(#beam)" />
+            <g fill="#150b2b">
+              <circle cx="128" cy="24" r="9" />
+              <path d="M117 52c0-14 4-20 11-20s12 6 12 20z" />
+              <circle cx="158" cy="26" r="8.500" />
+              <path d="M148 52c0-12 4-18 10-18s12 6 12 18z" />
+            </g>
+            <path d="M121 18c-9-5-17 1-24-3 5 8 12 12 22 11z" fill="#150b2b" />
+            <path d="M176 46 196 20l4 1-16 27z" fill="#8fe9ff" opacity=".8" />
+            <path
+              d="M8 62c0-9 5-14 16-15l66-5c6-1 9 3 14 4h76c8 0 14-2 24-2 38 1 72 6 84 14 5 3 6 8 5 14l-2 6H14c-5-4-6-9-6-16z"
+              fill="#ff4f9a"
+            />
+            <path
+              d="M8 62c0-9 5-14 16-15l66-5c6-1 9 3 14 4h76c8 0 14-2 24-2 38 1 72 6 84 14l-280 6z"
+              fill="#ffa0cb"
+              opacity=".55"
+            />
+            <path d="M12 65H290" stroke="#fff" stroke-opacity=".75" stroke-width="2" />
+            <path d="M8 56h7v10H7.500zM282 56l9 3v7h-9z" fill="#fff3c4" />
+            <path d="M7.500 56h5v9h-5z" fill="#ff3048" />
+            <g class="wheel">
+              <circle cx="66" cy="76" r="17" fill="#120a24" />
+              <path
+                d="M66 64v24M54 76h24M57.500 67.500l17 17M74.500 67.500l-17 17"
+                stroke="#f4eefc"
+                stroke-width="2.600"
+              />
+              <circle cx="66" cy="76" r="4" fill="#f4eefc" />
+            </g>
+            <g class="wheel">
+              <circle cx="234" cy="76" r="17" fill="#120a24" />
+              <path
+                d="M234 64v24M222 76h24M225.500 67.500l17 17M242.500 67.500l-17 17"
+                stroke="#f4eefc"
+                stroke-width="2.600"
+              />
+              <circle cx="234" cy="76" r="4" fill="#f4eefc" />
+            </g>
+          </svg>
+        </div>
+        <div class="sign">
+          <em>Welcome to</em>
+          <strong>Afterglow</strong>
+          <small>Unofficial GTA 6 map and guide</small>
+        </div>
+        <div class="meter">
+          <span role="status">Cruising into Leonida…</span><b aria-hidden="true"></b>
+          <progress aria-hidden="true" max="1" value="0"></progress>
+          <p class="tip"></p>
+        </div>
       </div>
       <div id="intro">
-        <h2 id="welcome-title">GTA 6 interactive map and guide</h2>
+        <h1 id="welcome-title">GTA 6 interactive map and guide</h1>
         <p>
-          Afterglow is a free, unofficial map of Leonida with more than 5,000 marked locations. Explore the
-          state in 2D or 3D, filter it down to guns, safes, rare cars or collectibles, and tick things off as
-          you find them. Your progress stays in your browser, and there's nothing to sign up for.
+          Afterglow is a free, unofficial map of Leonida in GTA 6, with more than 5,000 marked locations.
+          Explore the state in 2D or 3D, filter it down to guns, safe codes, rare cars or collectibles, and
+          tick things off as you find them. Your progress stays in your browser, and there's nothing to sign
+          up for.
         </p>
         <p id="welcome-problem" role="alert" hidden></p>
         <p id="welcome-offline" hidden></p>
-        <h3>Read the guides</h3>
+        <h2>Find something</h2>
         <ul>
           <li><a href="guides/named-guns/">Named guns</a></li>
           <li><a href="guides/safe-codes/">Safe codes</a></li>
           <li><a href="guides/rare-cars/">Rare cars</a></li>
-          <li><a href="guides/shipwrecks/">Kenton's shipwrecks</a></li>
           <li><a href="guides/collectible-cards/">Collectible cards</a></li>
           <li><a href="guides/banks-and-jewelry-stores/">Banks and jewelry stores</a></li>
           <li><a href="guides/gang-stash-houses/">Gang stash houses</a></li>
           <li><a href="guides/towable-atms/">Towable ATMs</a></li>
+          <li><a href="guides/kitty-litter-labs/">Kitty Litter labs</a></li>
+          <li><a href="guides/fences-and-pawn-shops/">Fences and pawn shops</a></li>
+          <li><a href="guides/gun-shops/">Gun shops</a></li>
+          <li><a href="guides/heavy-weapons/">Heavy weapons and caches</a></li>
           <li><a href="guides/waink-scans/">WAiNK scans</a></li>
-          <li><a href="guides/vice-city/">Vice City</a></li>
+          <li><a href="guides/styles-books-magazines/">Styles, books and magazines</a></li>
+          <li><a href="guides/meteorite-chunks/">Meteorite chunks</a></li>
+          <li><a href="guides/cocaine-flamingos/">Cocaine flamingos</a></li>
+          <li><a href="guides/underwater-finds/">Underwater finds</a></li>
+          <li><a href="guides/shipwrecks/">Kenton's shipwrecks</a></li>
+          <li><a href="guides/activities/">Activities and stunts</a></li>
+          <li><a href="guides/random-events/">Random events</a></li>
+          <li><a href="guides/mod-shops-and-garages/">Fuel, repairs and mods</a></li>
+          <li><a href="guides/clothes-hair-and-shops/">Clothes, hair and shops</a></li>
+          <li><a href="guides/stores-to-rob/">Stores to rob</a></li>
+          <li><a href="guides/scoop-containers/">SCOOP containers</a></li>
+          <li><a href="guides/easter-eggs/">Easter eggs and mysteries</a></li>
+          <li><a href="guides/luxury-watches/">Luxury watches</a></li>
+          <li><a href="guides/street-art/">Street art and murals</a></li>
+          <li><a href="guides/stunt-and-base-jumps/">Stunt and BASE jumps</a></li>
+          <li><a href="guides/flight-stunts/">Flight stunts</a></li>
+          <li><a href="guides/races/">Races</a></li>
+          <li><a href="guides/sports-and-games/">Sports and games</a></li>
+          <li><a href="guides/fishing-spots/">Fishing spots</a></li>
+          <li><a href="guides/landmarks-and-nightlife/">Landmarks and nightlife</a></li>
+          <li><a href="guides/food-cafes-and-bars/">Food, cafes and bars</a></li>
+          <li><a href="guides/police-fire-and-hospitals/">Hospitals and police</a></li>
+          <li><a href="guides/airports-trains-and-boats/">Airports, trains and boats</a></li>
+          <li><a href="guides/safehouses-and-garages/">Safehouses and garages</a></li>
+          <li><a href="guides/atms/">ATMs</a></li>
+        </ul>
+        <h2>Explore an area</h2>
+        <ul>
           <li><a href="guides/leonida-keys/">Leonida Keys</a></li>
-          <li><a href="guides/port-gellhorn/">Port Gellhorn</a></li>
+          <li><a href="guides/vice-city/">Vice City and the beach</a></li>
+          <li><a href="guides/hamlet/">Hamlet and Pelican Valley</a></li>
+          <li><a href="guides/grassrivers/">Grassrivers and Watson Bay</a></li>
+          <li><a href="guides/capri/">Capri</a></li>
+          <li><a href="guides/port-gellhorn/">Port Gellhorn and the west</a></li>
+          <li><a href="guides/ambrosia/">Ambrosia and the lake</a></li>
+          <li><a href="guides/leonard-county/">Leonard County and the east coast</a></li>
+          <li><a href="guides/mount-kalaga/">Mount Kalaga and the north</a></li>
           <li><a href="guides/">All guides</a></li>
         </ul>
-        <p class="note">
-          A fan project with no connection to Rockstar Games or Take-Two.
-          <a href="credits/">Credits and licences</a>
-        </p>
+        <h2>Questions</h2>
+        <details>
+          <summary>Is there a free interactive map for GTA 6?</summary>
+          <p>
+            Yes. Afterglow is a free GTA 6 (GTA VI) interactive map of the whole of Leonida, from Vice City to
+            Mount Kalaga and the Keys. It needs no account, and it works in 2D and 3D.
+          </p>
+        </details>
+        <details>
+          <summary>What can I find on the map?</summary>
+          <p>
+            More than 5,000 locations: named guns, safe and keypad codes, rare cars, banks, gang stash houses,
+            collectible cards, shipwrecks, easter eggs, shops and more. Most have directions, what you get,
+            and links to video tutorials.
+          </p>
+        </details>
+        <details>
+          <summary>How accurate are the locations?</summary>
+          <p>
+            The map is drawn to scale and uses the game's own coordinates, so most pins sit where they do in
+            the game. A few only had a description to go by, and say so. The facts come from published fan
+            guides, named with each entry, and haven't been checked in the game.
+          </p>
+        </details>
+        <details>
+          <summary>Does it work on a phone, or without internet?</summary>
+          <p>
+            Yes to both. After your first visit it's saved on your device, and you can add it to your home
+            screen. Without internet the land is a little less sharp up close.
+          </p>
+        </details>
+        <details>
+          <summary>Is Afterglow official?</summary>
+          <p>No. It's a fan project with no connection to Rockstar Games or Take-Two.</p>
+        </details>
+        <p class="note"><a href="credits/">Credits and licences</a></p>
         <button id="welcome-close" hidden>Back to the map</button>
         <button id="welcome-install" hidden>Install Afterglow</button>
       </div>
@@ -237,12 +477,41 @@
     </div>
     <section id="reader" aria-label="Guide" hidden>
       <header>
-        <a target="_blank" rel="noopener">Open in a new tab</a>
+        <svg viewBox="0 0 120 64" aria-hidden="true">
+          <g fill="none" stroke="#fff5c9" stroke-width="6" stroke-linecap="round">
+            <path d="M27 43a33 33 0 0 1 66 0" />
+            <path d="M39 43a21 21 0 0 1 42 0" opacity=".55" />
+            <path d="M8 53c9-7 17 7 26 0s17 7 26 0 17 7 26 0 17 7 26 0" />
+          </g>
+        </svg>
+        <strong>Guide</strong>
+        <a
+          class="icon"
+          target="_blank"
+          rel="noopener"
+          aria-label="Open this guide in a new tab"
+          title="Open in a new tab"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </a>
         <button class="icon" aria-label="Close the guide and go back to the map">×</button>
       </header>
       <iframe title="Guide"></iframe>
     </section>
-    <div id="toast" role="status" hidden></div>
+    <div id="toast" role="status" hidden>
+      <span></span>
+      <button class="act" hidden></button>
+      <button class="later" aria-label="Not now" hidden>×</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

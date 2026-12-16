@@ -173,7 +173,8 @@ export interface MapRenderer {
 }
 
 export interface Notifier {
-  notify(message: string): void;
+  /** With something to do about it, the message stays until it's answered. */
+  notify(message: string, action?: { label: string; run: () => void }): void;
 }
 
 export interface Clock {

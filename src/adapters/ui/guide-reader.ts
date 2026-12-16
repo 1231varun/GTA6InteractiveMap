@@ -13,6 +13,7 @@ export class GuideReader {
   private readonly panel = $('#reader');
   private readonly frame = $<HTMLIFrameElement>('iframe', this.panel);
   private readonly outside = $<HTMLAnchorElement>('a', this.panel);
+  private readonly title = $('strong', this.panel);
   private cameFrom: HTMLElement | null = null;
 
   constructor(private readonly follow: (hash: string) => void) {
@@ -27,14 +28,18 @@ export class GuideReader {
     });
     onClick(this.panel, 'button', () => this.close());
     this.frame.addEventListener('load', () => this.frame.contentWindow?.postMessage(READER_HELLO, '*'));
-    addEventListener('message', (e: MessageEvent<{ map?: unknown; page?: unknown } | null>) => {
-      if (e.source !== this.frame.contentWindow || !this.isOpen || !e.data) return;
-      const { map, page } = e.data;
-      if (typeof page === 'string' && /^https?:|^file:/.test(page)) this.outside.href = page;
-      if (typeof map !== 'string' || !MAP_LINK.test(map)) return;
-      this.close();
-      if (map) this.follow(map);
-    });
+    addEventListener(
+      'message',
+      (e: MessageEvent<{ map?: unknown; page?: unknown; title?: unknown } | null>) => {
+        if (e.source !== this.frame.contentWindow || !this.isOpen || !e.data) return;
+        const { map, page, title } = e.data;
+        if (typeof title === 'string') this.title.textContent = title.slice(0, 80);
+        if (typeof page === 'string' && /^https?:|^file:/.test(page)) this.outside.href = page;
+        if (typeof map !== 'string' || !MAP_LINK.test(map)) return;
+        this.close();
+        if (map) this.follow(map);
+      },
+    );
     addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !this.isOpen) return;
       e.stopImmediatePropagation();

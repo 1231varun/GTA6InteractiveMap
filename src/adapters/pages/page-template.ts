@@ -21,6 +21,8 @@ export interface PageContent {
   /** More schema.org details about the page. */
   schema?: object[];
   isHidden?: boolean;
+  /** Whether the same page is also there as plain text. */
+  hasPlainText?: boolean;
 }
 
 const ICON = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%238372c0'/%3E%3Cstop offset='.55' stop-color='%23f08bb0'/%3E%3Cstop offset='1' stop-color='%23ffc794'/%3E%3C/linearGradient%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%2324163f' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M16 38a16 16 0 0 1 32 0M8 48c8-6 16 6 24 0s16 6 24 0'/%3E%3C/g%3E%3C/svg%3E`;
@@ -78,7 +80,7 @@ const json = (data: object) =>
  * Pages work without any script. Inside the map's own reading panel, this one hands links to the map over to it
  * and keeps the rest from leaving the panel. It waits for the map to say hello, so it does nothing elsewhere.
  */
-const IN_READER = `addEventListener('message',function(e){if(e.source!==parent||parent===window||e.data!=='afterglow:reader')return;document.documentElement.classList.add('read');var home=new URL(document.querySelector('.brand').getAttribute('href'),location.href).href;parent.postMessage({page:location.href.split('#')[0]},'*');if(window.reading)return;window.reading=1;addEventListener('click',function(c){var a=c.target.closest&&c.target.closest('a');if(!a||!a.href||c.metaKey||c.ctrlKey||c.shiftKey)return;var u=a.href.split('#');if(u[0]===home||u[0]===home+'index.html'){c.preventDefault();parent.postMessage({map:u[1]?'#'+u[1]:''},'*')}else if(a.href.indexOf(home)){a.target='_blank';a.rel='noopener'}else if(u[0]!==location.href.split('#')[0]){c.preventDefault();location.replace(a.href)}})})`;
+const IN_READER = `addEventListener('message',function(e){if(e.source!==parent||parent===window||e.data!=='afterglow:reader')return;document.documentElement.classList.add('read');var home=new URL(document.querySelector('.brand').getAttribute('href'),location.href).href;parent.postMessage({page:location.href.split('#')[0],title:document.querySelector('h1').textContent.replace(/^GTA 6 /,'')},'*');if(window.reading)return;window.reading=1;addEventListener('click',function(c){var a=c.target.closest&&c.target.closest('a');if(!a||!a.href||c.metaKey||c.ctrlKey||c.shiftKey)return;var u=a.href.split('#');if(u[0]===home||u[0]===home+'index.html'){c.preventDefault();parent.postMessage({map:u[1]?'#'+u[1]:''},'*')}else if(a.href.indexOf(home)){a.target='_blank';a.rel='noopener'}else if(u[0]!==location.href.split('#')[0]){c.preventDefault();location.replace(a.href)}})})`;
 
 /** A plain page that needs no scripts, so every search engine and browser can read it. */
 export function renderPage({
@@ -92,6 +94,7 @@ export function renderPage({
   body,
   schema = [],
   isHidden,
+  hasPlainText,
 }: PageContent) {
   const url = SITE.url + path;
   const home = '../'.repeat(path.split('/').length - 1) || './';
@@ -108,6 +111,18 @@ export function renderPage({
       item: SITE.url + c.path,
     })),
   };
+  const page = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: heading,
+    description,
+    url,
+    inLanguage: 'en',
+    dateModified: SITE.updated,
+    isAccessibleForFree: true,
+    about: { '@type': 'VideoGame', name: 'Grand Theft Auto VI', alternateName: ['GTA 6', 'GTA VI'] },
+    isPartOf: { '@type': 'WebSite', name: SITE.name, url: SITE.url },
+  };
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -115,7 +130,8 @@ export function renderPage({
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-${isHidden ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
+${isHidden ? '<meta name="robots" content="noindex">' : `<meta name="robots" content="max-snippet:-1, max-image-preview:large">\n<link rel="canonical" href="${url}">`}
+${hasPlainText ? `<link rel="alternate" type="text/markdown" href="${url}index.md">\n` : ''}<link rel="describedby" type="text/markdown" href="${root}llms.txt">
 <meta name="theme-color" content="#0e0d1d">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="${SITE.name}">
@@ -130,7 +146,7 @@ ${isHidden ? '<meta name="robots" content="noindex">' : `<link rel="canonical" h
 <link rel="manifest" href="${root}manifest.webmanifest">
 <link rel="apple-touch-icon" href="${root}icons/apple-touch-icon.png">
 <style>@font-face{font-family:Afterglow;src:url(${root}guides/display.woff2) format('woff2');font-weight:800;font-display:swap}${CSS}.hero{background:linear-gradient(90deg,#1b1237f2 0,#2b1a4ce6 42%,#4b2a6a8c 100%),url(${root}sunset.svg) center 72%/cover #4b2a6a}</style>
-${isHidden ? '' : [breadcrumbs, ...schema].map(json).join('\n')}
+${isHidden ? '' : [page, breadcrumbs, ...schema].map(json).join('\n')}
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="marker" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.2A7 7 0 0 1 19 9.8C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="9.8" r="2.4" fill="currentColor"/></symbol></svg>

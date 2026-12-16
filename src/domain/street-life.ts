@@ -21,7 +21,7 @@ export interface StreetLife {
 }
 
 /** Keeps things from standing on top of one another. */
-class Spacing {
+export class Spacing {
   private readonly cells = new Map<string, Vec2[]>();
   constructor(private readonly gap: number) {}
   take(x: number, y: number) {
@@ -36,7 +36,8 @@ class Spacing {
   }
 }
 
-const facing = (dx: number, dy: number) => Math.atan2(-dy, dx);
+/** The turn that makes something point this way. */
+export const facing = (dx: number, dy: number) => Math.atan2(-dy, dx);
 const METRE = 0.0725;
 
 /** Lamps along the kerb, and cars parked beside it. */
@@ -155,7 +156,7 @@ function onBeaches(land: SurveyedLand, random: () => number) {
       if (land.edgeOfCell(i, j, SURFACE.sand) < 5) continue;
       const [x, y] = [x0 + (i + random()) * cell, y0 + (j + random()) * cell];
       const shore = land.shoreAt(x, y);
-      if (shore < 0.6 || shore > 5.5 || random() > 0.2 || land.roadAt(x, y) < 0.35) continue;
+      if (shore < 0.6 || shore > 5.5 || random() > 0.3 || land.roadAt(x, y) < 0.35) continue;
       const isBusy = [5, 10, 15, 20].some((r) => [0, 1, 2, 3].some((q) => land.urbanAt(x + Math.cos(q * 1.57) * r, y + Math.sin(q * 1.57) * r) > 0.5)); // prettier-ignore
       if (isBusy) umbrellas.push({ x, y, h: land.heightAt(x, y), turn: random() * 6.28 });
     }

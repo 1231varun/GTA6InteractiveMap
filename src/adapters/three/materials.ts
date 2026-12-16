@@ -1,5 +1,5 @@
 import { DoubleSide, LessDepth, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial } from 'three';
-import { FOG, GROUND_VERTEX, NOISE, SCENIC_GROUND, SKY, STREETS_GROUND } from './shaders';
+import { FOG, GROUND_VERTEX, NOISE, SCENIC_GROUND, SKY, STREETS_GROUND, TOWN } from './shaders';
 import type { SharedUniforms } from './uniforms';
 
 /** Overlapping shadows are no darker than one. */
@@ -29,9 +29,9 @@ export function createMaterials(uniforms: SharedUniforms, header: string) {
       void main(){ float b; vec4 w=placed(b); vec3 s=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
         vL=position*s; vO=normal; vK=kind; vS=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43758.5);
         vNn=turned(normal); vC=kind<.5?color*instanceColor:color; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC,vL,vO; varying float vS,vK; ${NOISE} ${FOG} ${SKY} ${PLAIN}
+    fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC,vL,vO; varying float vS,vK; ${NOISE} ${FOG} ${SKY} ${TOWN} ${PLAIN}
       void main(){ vec3 n=normalize(vNn), V=normalize(cameraPosition-vP), R=reflect(-V,n);
-        vec3 L=c_amb*(.6+.26*n.y)+c_sun*max(0.,dot(n,uDir))*.66; vec3 col=vC*L*1.02; float fine=1.-smoothstep(.06,.2,uPx);
+        vec3 L=c_amb*(.6+.26*n.y)+c_sun*max(0.,dot(n,uDir))*.66+townLight(vP.xz,vL.y)*(1.-.72*max(0.,n.y)); vec3 col=vC*L*1.02; float fine=1.-smoothstep(.06,.2,uPx);
         if(vK>2.5) col=mix(c_shallow,skyAt(abs(R)),.3);
         else if(abs(vO.y)<.5){
           float u=abs(vO.x)>.5?vL.z:vL.x; bool glass=vK>1.5; vec2 grid=glass?vec2(3.6,2.3):vec2(2.6,1.9), c=vec2(u,vL.y)*grid, k=fract(c);
@@ -53,8 +53,8 @@ export function createMaterials(uniforms: SharedUniforms, header: string) {
     vertexColors: true,
     vertexShader: /* glsl */ `attribute float kind; uniform float uRise; varying vec3 vP,vNn,vC,vA; varying float vK,vY; ${RISE}
       void main(){ float b; vec4 w=placed(b); w.y+=.1; vY=position.y; vNn=turned(normal); vC=color; vA=instanceColor; vK=kind; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC,vA; varying float vK,vY; ${NOISE} ${FOG} ${SKY} ${PLAIN}
-      void main(){ vec3 n=normalize(vNn); vec3 L=c_amb*(.64+.24*n.y)+c_sun*max(0.,dot(n,uDir))*.68; bool accent=vK>.5&&vK<1.5;
+    fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC,vA; varying float vK,vY; ${NOISE} ${FOG} ${SKY} ${TOWN} ${PLAIN}
+      void main(){ vec3 n=normalize(vNn); vec3 L=c_amb*(.64+.24*n.y)+c_sun*max(0.,dot(n,uDir))*.68+townLight(vP.xz,vY); bool accent=vK>.5&&vK<1.5;
         vec3 col=(accent?vA:vC)*L*1.04*(.78+.22*smoothstep(0.,.7,vY));
         if(accent) col=mix(col,vA,max(.3+.2*uNight,.75*uFocus));
         if(vK>1.5){ vec3 R=reflect(-normalize(cameraPosition-vP),n); col=mix(mix(c_mid*.45,skyAt(abs(R)),.45),vC*(1.-.2*uNight),max(uNight*.85,.18)); }
@@ -75,10 +75,10 @@ export function createMaterials(uniforms: SharedUniforms, header: string) {
             : 'vec4 w=vec4(position,1.); w.y=mix(min(w.y,.9),w.y,uRise); vNn=normal; vC=color;'
         }
         vK=kind; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC; varying float vK; ${NOISE} ${FOG} ${PLAIN}
+      fragmentShader: /* glsl */ `${header} varying vec3 vP,vNn,vC; varying float vK; ${NOISE} ${FOG} ${TOWN} ${PLAIN}
         void main(){ vec3 n=normalize(vNn); if(!gl_FrontFacing&&abs(n.y)<.9) n=-n;
           float through=${sway ? 'pow(max(0.,dot(normalize(vP-cameraPosition),uDir)),3.)*.35' : '0.'};
-          vec3 L=(c_amb*(.62+.28*n.y)+c_sun*(max(0.,dot(n,uDir))*.72+through))*(1.-uNight*.42); vec3 c=vC*L*1.12; ${glows ? 'if(vK>.5) c=mix(c,vC*1.35,uNight);' : ''} gl_FragColor=vec4(haze(plain(c,n,vC,.35),vP),1.); }`,
+          vec3 L=(c_amb*(.62+.28*n.y)+c_sun*(max(0.,dot(n,uDir))*.72+through))*(1.-uNight*.42)+townLight(vP.xz,max(.25,vP.y-.8))*1.15; vec3 c=vC*L*1.12; ${glows ? 'if(vK>.5) c=mix(c,vC*1.35,uNight);' : ''} gl_FragColor=vec4(haze(plain(c,n,vC,.35),vP),1.); }`,
     });
 
   /* Each building again, pressed flat onto the ground away from the sun. */

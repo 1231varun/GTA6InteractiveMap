@@ -294,8 +294,9 @@ export class ThreeMapRenderer implements MapRenderer {
     requestAnimationFrame((t) => this.tick(t));
     const elapsed = (time - this.last) / 1000;
     const moving = this.quietFrames < 6;
-    // While nothing moves, about 20 frames a second is plenty for the waves.
-    if (!moving && this.fading <= 0 && elapsed < IDLE_FRAME) return;
+    // While nothing moves, about 20 frames a second is plenty for the waves. People close by need a few more.
+    const rest = this.rig.pixel < 0.02 ? IDLE_FRAME / 2 : IDLE_FRAME;
+    if (!moving && this.fading <= 0 && elapsed < rest) return;
     this.last = time;
     const seconds = Math.min(0.06, elapsed);
     const still = this.reducedMotion.matches;

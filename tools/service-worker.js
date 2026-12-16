@@ -70,6 +70,9 @@ async function answer(event) {
     if (part) event.waitUntil(keepPart(cache, part, response.clone()));
     return response;
   } catch {
+    // Without internet, a page that isn't kept leads to the guide it belongs to.
+    const above = isPage && new URL('../', url.href.endsWith('/') ? url : `${url.href}/`).href;
+    if (above && above !== at('./') && (await cache.match(above))) return Response.redirect(above);
     // A clear "not there" lets the app carry on at once, where an error would make it wait and retry.
     return (isPage && (await cache.match(at('./')))) || new Response('', { status: 504 });
   }

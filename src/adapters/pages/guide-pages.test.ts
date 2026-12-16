@@ -20,14 +20,41 @@ beforeAll(() => {
   files = buildGuidePages(pins, places, readLicences());
   pages = files.filter((f) => f.path.endsWith('/index.html'));
 });
-const find = (html: string, pattern: RegExp) => pattern.exec(html)?.[1].replace(/&amp;/g, '&') ?? '';
+const find = (html: string, pattern: RegExp) =>
+  pattern
+    .exec(html)?.[1]
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&') ?? '';
 const titleOf = (html: string) => find(html, /<title>([^<]*)/);
 const descriptionOf = (html: string) => find(html, /name="description"\s+content="([^"]*)/);
 
 describe('guide pages', () => {
-  it('makes a page for every topic and region', () => {
+  it('makes a page for every topic and region, and for finds with plenty to say about them', () => {
     expect(REGION_PAGES).toHaveLength(REGIONS.length);
-    expect(pages).toHaveLength(2 + GUIDE_TOPICS.length + REGIONS.length);
+    const isEntry = (p: SiteFile) => p.path.split('/').length === 4;
+    expect(pages.filter((p) => !isEntry(p))).toHaveLength(2 + GUIDE_TOPICS.length + REGIONS.length);
+    const entries = pages.filter(isEntry);
+    expect(entries.length).toBeGreaterThan(500);
+    for (const { path, content } of entries) {
+      for (const part of ['Where it is:', 'How to get there', '#pin=', 'Sources:', '"HowTo"'])
+        expect(content, path).toContain(part);
+      expect(content, path).not.toMatch(/undefined|NaN/);
+    }
+  });
+
+  it('offers the guides as plain text, with an index that only points at real pages', () => {
+    const plain = files.filter((f) => f.path.endsWith('.md'));
+    expect(plain).toHaveLength(GUIDE_TOPICS.length);
+    const addresses = new Set(files.map((f) => SITE.url + f.path.replace('index.html', '')));
+    const index = files.find((f) => f.path === 'llms.txt')!.content;
+    expect(index).toMatch(/^# .+\n\n> .+/);
+    for (const { path, content } of [...plain, { path: 'llms.txt', content: index }]) {
+      expect(content, path).not.toMatch(/undefined|NaN|\[object/);
+      for (const [, url] of content.matchAll(/\]\(([^)#]+)/g))
+        if (url.startsWith(SITE.url) && url !== SITE.url)
+          expect(addresses.has(url), `${path}: ${url}`).toBe(true);
+    }
   });
 
   it('gives each page its own title and description, short enough for a search result', () => {
@@ -37,7 +64,8 @@ describe('guide pages', () => {
     expect(new Set(all.map(descriptionOf)).size).toBe(all.length);
     for (const html of all) {
       expect(titleOf(html)).toContain('GTA 6');
-      expect(titleOf(html).length).toBeLessThanOrEqual(62);
+      // A find's own name is never cut short.
+      expect(titleOf(html).length).toBeLessThanOrEqual(html.includes('"HowTo"') ? 110 : 62);
       expect(descriptionOf(html).length).toBeGreaterThan(70);
       expect(descriptionOf(html).length).toBeLessThanOrEqual(160);
     }
@@ -54,6 +82,13 @@ describe('guide pages', () => {
         if (href === '#marker' || (/^(https?|data):/.test(href) && !href.startsWith(SITE.url))) continue;
         const url = new URL(href, base);
         const [address, hash] = [url.origin + url.pathname, url.hash.slice(1)];
+        if (/\.(md|txt)$/.test(address)) {
+          expect(
+            files.some((f) => SITE.url + f.path === address),
+            `${path} links to ${href}`,
+          ).toBe(true);
+          continue;
+        }
         if (/\.(png|webp|webmanifest)$/.test(address)) {
           const file = new URL(`../../../public/${address.slice(SITE.url.length)}`, import.meta.url);
           expect(existsSync(file), `${path} links to ${href}`).toBe(true);
@@ -72,6 +107,7 @@ describe('guide pages', () => {
     const welcome = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
     for (const [, href] of welcome.matchAll(/href="((?:guides|credits)\/[^"]*)"/g))
       expect(byAddress.has(SITE.url + href), href).toBe(true);
+    for (const slug of slugs) expect(welcome).toContain(`href="guides/${slug}/"`);
   });
 
   it('links every written entry to the map, and every pin back to a real guide', () => {
@@ -155,6 +191,16 @@ describe('guide pages', () => {
     expect(listed.sort()).toEqual(
       [SITE.url, ...pages.map((p) => SITE.url + p.path.replace('index.html', ''))].sort(),
     );
+  });
+
+  it('gives search engines the same questions and answers that visitors see', () => {
+    const home = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
+    const data = JSON.parse(find(home, /ld\+json">([\s\S]*?)<\/script>/));
+    const seen = home.slice(home.indexOf('<body>')).replace(/\s+/g, ' ');
+    const faq = data['@graph'].find((part: { '@type': string }) => part['@type'] === 'FAQPage');
+    expect(faq.mainEntity.length).toBeGreaterThan(3);
+    for (const { name, acceptedAnswer } of faq.mainEntity)
+      for (const text of [name, acceptedAnswer.text]) expect(seen).toContain(text);
   });
 
   it('writes details search engines can read', () => {

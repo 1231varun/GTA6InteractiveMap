@@ -74,6 +74,11 @@ export function createUniforms(land?: Landform) {
     uLines: { value: lines },
     uCover: { value: cover },
     uUrban: { value: urban },
+    // What covers the measured land, and where that picture lies. Blank on the drawn land.
+    uCoverA: { value: blank() },
+    uCoverB: { value: blank() },
+    uFrom: { value: new Vector2() },
+    uSize: { value: new Vector2(1, 1) },
     uT: { value: 0 },
     uPx: { value: 1 },
     uD: { value: 1 },
@@ -107,7 +112,7 @@ export function shaderHeader(quality: Quality, cell: number) {
     `#define TEXEL ${(cell * 0.8).toFixed(3)}`,
     `#define OCT ${quality.waveLayers}`,
     quality.high ? '#define RICH' : '',
-    'uniform float uT,uPx,uNight,uFogK,uFocus,uPlain; uniform vec3 uDir,uFogC; uniform vec2 uFogR;',
+    'uniform float uT,uPx,uNight,uFogK,uFocus,uPlain; uniform vec3 uDir,uFogC; uniform vec2 uFogR,uFrom,uSize; uniform sampler2D uCoverA,uCoverB;',
     ...colors,
     '',
   ].join('\n');

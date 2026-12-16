@@ -1,20 +1,26 @@
 import { Color, Matrix4, Vector3 } from 'three';
 import type { SurveySource } from '../../application/ports';
+import { AROUND_BASE } from '../../data/airbase';
+import { CLUB_SITES } from '../../data/landmark-sites';
+import { isInTheWay, planCrowds } from '../../domain/crowds';
 import { createRandom, type Vec2 } from '../../domain/geometry';
 import type { InteriorSite } from '../../domain/interiors';
+import { planStreetLife } from '../../domain/street-life';
 import type { RaisedBuilding } from '../../domain/survey-sites';
 import { plantTrees } from '../../domain/survey-trees';
 import type { SurveyedLand } from '../../domain/surveyed-land';
 import type { Instance } from './chunked-instances';
 import { createInteriors } from './city';
+import { createCrowds } from './crowds';
 import { createGround } from './ground';
 import { createLandmarks } from './landmarks';
+import { glowMaterial } from './lights';
 import type { MapScene } from './map-scene';
 import type { Materials } from './materials';
 import { createMovers } from './movers';
 import type { Quality } from './quality';
 import { createRoadworks } from './roadworks';
-import { createStreetProps, glowMaterial } from './street-props';
+import { createStreetProps } from './street-props';
 import { createSurveyCity } from './survey-city';
 import { createSurveyGround } from './survey-ground';
 import type { SharedUniforms } from './uniforms';
@@ -48,7 +54,12 @@ export function createMeasuredScene(
     glowMaterial(uniforms, header),
   );
   const roadworks = createRoadworks(land, uniforms, header);
-  const props = createStreetProps(land, materials, uniforms, header, quality.detailRange);
+  const life = planStreetLife(land, AROUND_BASE.map((p) => land.frame.toMap(p))); // prettier-ignore
+  const plan = planCrowds(land, life.umbrellas, CLUB_SITES.map((c) => land.frame.toMap(c.game))); // prettier-ignore
+  for (const kind of ['parked', 'umbrellas'] as const)
+    life[kind] = life[kind].filter((f) => !isInTheWay(plan, f));
+  const props = createStreetProps(life, materials, uniforms, header, quality.detailRange);
+  const crowds = createCrowds(plan, materials, uniforms, header, quality);
 
   const landmarks = createLandmarks(land, buildings, materials, uniforms, header);
 
@@ -71,6 +82,7 @@ export function createMeasuredScene(
       roadworks.group,
       movers.group,
       props.group,
+      crowds.group,
       landmarks.group,
     ],
     trees: trees.group,
@@ -81,8 +93,9 @@ export function createMeasuredScene(
       roadworks.update(camera.position);
       landmarks.update(seconds, hasShadows);
       interiors.update(camera.position, quality.detailRange, hasShadows);
-      movers.group.visible = props.group.visible = isScenic;
+      movers.group.visible = props.group.visible = crowds.group.visible = isScenic;
       if (isScenic) props.update(camera.position);
+      if (isScenic) crowds.update(camera.position, seconds, hasShadows);
       if (isScenic) movers.move(seconds, at, pixel);
       if (isScenic) trees.update(camera.position, hasShadows);
     },

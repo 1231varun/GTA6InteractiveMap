@@ -10,7 +10,8 @@ An unofficial field guide and 2D/3D interactive map for exploring Leonida in GTA
 - The state in its real shape, true to scale, in two styles: **Scenic**, with realistic water, light and traffic, and **Streets**, a clean road map
 - 3D cities, with more than 700 places you can walk into
 - Your own map images as extra layers
-- [Guide pages](https://1231varun.github.io/GTA6InteractiveMap/guides/) for every category, which open in a panel beside the map
+- Streets, beaches and clubs full of people, and a Vice City night with neon, parties and lit-up streets
+- [Guide pages](https://1231varun.github.io/GTA6InteractiveMap/guides/) for every category, and one for each of the 900 or so best-documented finds
 - Works offline after the first visit, and can be added to a phone's home screen
 
 ## Run it
@@ -80,6 +81,10 @@ Every new version of these files stays in the repository's history, so build the
 ### Being found by search engines
 
 - The guide pages and `sitemap.xml` are made from the same data as the map each time the site is built. Their titles and introductions are in `src/data/guide-topics.ts`.
+- A find gets a page of its own when it has a name, steps, and at least 200 letters said about it and nothing else (`entry-pages.ts`). Thin pages would hurt the good ones, so don't lower that just to have more.
+- Google reads only the first 2 MB of a page. The app is bigger than that, so the build puts it after all the words (`tools/words-first.ts`).
+- `llms.txt` and an `index.md` beside each guide hold the same facts as plain text, for AI assistants. `robots.txt` only counts at the top of a domain, which belongs to another repository, so there's none here and every crawler is welcome.
+- After each publish, the workflow tells Bing and other [IndexNow](https://www.indexnow.org/) search engines about the pages, if the guides changed lately. The file named after the key in `public/` proves the site is yours. The key isn't a secret.
 - If the facts change, update the date in `src/data/site.ts`. If the site moves, change the address there and in `index.html`.
 - Entries marked as story spoilers are never put on a guide page.
 - To prove to Google that the site is yours, put the file it gives you in `public/`.

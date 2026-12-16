@@ -7,6 +7,8 @@ const file = (path: string, text: string): BuiltFile => ({ path, content: Buffer
 const SITE = [
   file('index.html', 'the map'),
   file('guides/guns/index.html', 'guns'),
+  file('guides/guns/uzi/index.html', 'one gun'),
+  file('guides/guns/index.md', 'guns as plain text'),
   file('icons/a.png', 'icon'),
   file('sitemap.xml', 'xml'),
   file('share.jpg', 'picture'),
@@ -95,6 +97,8 @@ describe('the offline copy', () => {
     const redirect = (await worker.get(`${SCOPE}guides/guns`))!;
     expect(redirect.headers.get('location')).toBe(`${SCOPE}guides/guns/`);
     expect(await text('somewhere/else')).toBe('the map');
+    const entry = (await worker.get(`${SCOPE}guides/guns/uzi/`))!;
+    expect(entry.headers.get('location')).toBe(`${SCOPE}guides/guns/`);
   });
 
   it('answers at once when something was never saved', async () => {
@@ -156,7 +160,14 @@ describe('the offline copy', () => {
 
   it('saves only what is useful offline, and makes a new version for any change', () => {
     const source = buildServiceWorker(SITE);
-    for (const path of ['sitemap.xml', 'share.jpg', '404.html', 'survey/close/1,2.bin'])
+    for (const path of [
+      'sitemap.xml',
+      'share.jpg',
+      '404.html',
+      'survey/close/1,2.bin',
+      'guides/guns/uzi/',
+      'guides/guns/index.md',
+    ])
       expect(source).not.toContain(`"${path}"`);
     expect(source).not.toMatch(/__\w+__/);
     const version = (files: BuiltFile[]) => /afterglow-(\w+)/.exec(buildServiceWorker(files))![1];

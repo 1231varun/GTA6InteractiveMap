@@ -228,7 +228,7 @@ ol {
     width: 46px;
     height: 27px;
   }
-  #panel.folded h1 {
+  #panel.folded .brand {
     font-size: 29px;
   }
   #panel.folded header p {
@@ -254,7 +254,8 @@ ol {
   height: 42px;
   flex: none;
 }
-#panel h1 {
+#panel .brand {
+  display: block;
   font: 800 41px/0.9 var(--display);
   text-transform: uppercase;
   text-shadow: 0 1px 10px #2a1c4d;
@@ -803,7 +804,7 @@ body.drop::after {
 #welcome.leaving {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.6s ease 0.1s;
 }
 #intro {
   margin: auto;
@@ -818,55 +819,345 @@ body.drop::after {
   display: none;
 }
 #splash {
-  margin: auto;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
+  --horizon: 37%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(
+    180deg,
+    #140a33 0,
+    #3a1763 24%,
+    #8e2a86 43%,
+    #f2527f 56%,
+    #ff9a63 63%,
+    #ffd08a 63.5%
+  );
+  transition: transform 0.6s ease-in;
 }
-#splash svg {
-  width: 132px;
-  height: 70px;
-  filter: drop-shadow(0 2px 10px #2a1c4d);
+.leaving #splash {
+  transform: scale(1.12);
 }
-#splash strong {
-  font: 800 64px/1 var(--display);
+#splash > * {
+  position: absolute;
+}
+/* Only movement and fading are animated, because those keep running while the map is being built. */
+#splash .stars {
+  inset: 0 0 60%;
+  background:
+    radial-gradient(1.4px 1.4px at 24px 30px, #fff, #0000),
+    radial-gradient(1.2px 1.2px at 92px 74px, #ffe3f1, #0000),
+    radial-gradient(1.6px 1.6px at 150px 22px, #fff, #0000),
+    radial-gradient(1px 1px at 196px 110px, #fff, #0000);
+  background-size: 220px 140px;
+  mask: linear-gradient(#000, #0000);
+  animation: twinkle 3.4s ease-in-out infinite alternate;
+}
+#splash .sun {
+  --size: min(58vmin, 41vh);
+  left: calc(50% - var(--size) / 2);
+  bottom: calc(var(--horizon) - var(--size) * 0.3);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: linear-gradient(#fff2a8, #ffb95e 38%, #ff5c8a 74%, #d92f8f);
+  box-shadow: 0 0 18vmin 4vmin #ff7a8a80;
+  mask: linear-gradient(
+    #000 42%,
+    #0000 42% 43.5%,
+    #000 43.5% 51%,
+    #0000 51% 53.5%,
+    #000 53.5% 60%,
+    #0000 60% 63.5%,
+    #000 63.5% 69%,
+    #0000 69% 73.5%,
+    #000 73.5%
+  );
+  animation: sunset 9s ease-out both;
+}
+#splash .skyline {
+  left: -4%;
+  bottom: var(--horizon);
+  width: 108%;
+  height: min(26vh, 300px);
+  animation: drift 24s ease-in-out infinite alternate;
+}
+#splash .sea {
+  inset: calc(100% - var(--horizon)) 0 0;
+  overflow: hidden;
+  background: linear-gradient(#ff8f7a 0, #c23a86 12%, #4c1d74 44%, #1c0f42);
+}
+/* The sun on the water: bars that widen and narrow */
+#splash .sea i {
+  position: absolute;
+  left: 50%;
+  width: min(44vmin, 36vh);
+  height: 3px;
+  margin-left: max(-22vmin, -18vh);
+  border-radius: 3px;
+  background: #ffd99a;
+  animation: shimmer 2.6s ease-in-out infinite alternate;
+}
+#splash .sea i:nth-child(1) {
+  top: 4%;
+}
+#splash .sea i:nth-child(2) {
+  top: 9%;
+  animation-delay: -0.7s;
+  opacity: 0.9;
+}
+#splash .sea i:nth-child(3) {
+  top: 15%;
+  animation-delay: -1.5s;
+  opacity: 0.75;
+}
+#splash .sea i:nth-child(4) {
+  top: 22%;
+  animation-delay: -2.1s;
+  opacity: 0.6;
+}
+#splash .sea i:nth-child(5) {
+  top: 30%;
+  animation-delay: -0.3s;
+  opacity: 0.45;
+}
+#splash .sea i:nth-child(6) {
+  top: 39%;
+  animation-delay: -1.1s;
+  opacity: 0.3;
+}
+/* The road past the beach, seen from the side */
+#splash .drive {
+  --lane: clamp(64px, 12vh, 110px);
+  inset: 0;
+  overflow: hidden;
+}
+#splash .drive > * {
+  position: absolute;
+}
+#splash .palms {
+  left: 0;
+  bottom: calc(var(--lane) - 6px);
+  width: auto;
+  height: min(58vh, 540px);
+  aspect-ratio: 3200 / 460;
+  overflow: visible;
+  animation: pass 13s linear infinite;
+}
+#splash .road {
+  left: 0;
+  bottom: 0;
+  width: calc(100% + 240px);
+  height: var(--lane);
+  background:
+    linear-gradient(#ff5fa8, #ff5fa8) 0 0 / 100% 2px no-repeat,
+    linear-gradient(90deg, #ffd166 0 54%, #0000 54%) 0 58% / 120px 4px repeat-x,
+    linear-gradient(#2a1650, #130a2a);
+  animation: road 0.72s linear infinite;
+}
+#splash .car {
+  left: calc(50% - clamp(190px, 46vw, 330px) / 2);
+  bottom: calc(var(--lane) * 0.36);
+  width: clamp(190px, 46vw, 330px);
+  overflow: visible;
+  filter: drop-shadow(0 10px 8px #0b0520a0);
+  animation: cruise 1.5s ease-in-out infinite alternate;
+}
+#splash .wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 0.5s linear infinite;
+}
+#splash .sign {
+  top: max(9vh, env(safe-area-inset-top) + 24px);
+  left: 0;
+  right: 0;
+  text-align: center;
+  line-height: 1;
+}
+#splash .sign em {
+  display: block;
+  font: 600 clamp(20px, 5.4vmin, 34px) / 1 var(--display);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
-  color: var(--cream);
-  text-shadow: 0 2px 22px #3a2560;
+  color: #d8fbff;
+  text-shadow:
+    0 0 6px #3fe0ff,
+    0 0 20px #18b8ff;
 }
-#splash span {
+/* A neon tube: a bright line with coloured light around it */
+#splash .sign strong {
+  display: block;
+  margin: 0.04em 0 0.02em;
+  font: 800 clamp(64px, 21.5vmin, 180px) / 0.95 var(--display);
+  letter-spacing: 0.035em;
+  text-indent: 0.035em;
+  text-transform: uppercase;
+  color: #ff4396;
+  /* The outline goes behind the letters, or the seams inside them would show. */
+  paint-order: stroke fill;
+  -webkit-text-stroke: clamp(4px, 0.95vmin, 7px) #fff0f7;
+  text-shadow:
+    0 0 10px #ff4fa3,
+    0 0 34px #ff2f8f,
+    0 0 80px #d41c8c;
+  animation: flicker 5.5s linear infinite;
+}
+#splash .sign small {
+  font: 700 clamp(15px, 3.4vmin, 21px) / 1.2 var(--body);
   color: #fff;
+  text-shadow:
+    0 1px 3px #2a0f52,
+    0 0 16px #2a0f52;
+}
+#splash .meter {
+  left: 50%;
+  bottom: calc(clamp(64px, 12vh, 110px) + clamp(76px, 15vw, 96px));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 12px;
+  width: min(380px, calc(100% - 48px));
+  padding: 13px 16px 12px;
+  border: 1px solid #ff8fc055;
+  border-radius: 14px;
+  background: #1a0d3acc;
+  transform: translateX(-50%);
+}
+#splash .meter span {
   font-weight: 600;
-  text-shadow: 0 1px 10px #3a2560;
+}
+#splash .meter b {
+  font: 800 22px/1 var(--display);
+  color: #8defff;
 }
 #splash progress {
+  grid-column: 1 / -1;
   appearance: none;
-  width: 180px;
-  height: 4px;
-  margin-top: 10px;
+  width: 100%;
+  height: 6px;
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
-  background: #ffffff40;
+  border-radius: 3px;
+  background: #ffffff24;
 }
 #splash progress::-webkit-progress-bar {
   background: none;
 }
 #splash progress::-webkit-progress-value {
-  background: var(--cream);
+  border-radius: 3px;
+  background: linear-gradient(90deg, #3fe0ff, #ff4fa3);
 }
 #splash progress::-moz-progress-bar {
-  background: var(--cream);
+  border-radius: 3px;
+  background: linear-gradient(90deg, #3fe0ff, #ff4fa3);
 }
-#welcome h2 {
+#splash .tip {
+  grid-column: 1 / -1;
+  min-height: 2.7em;
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: #e3d3f5;
+}
+@media (orientation: portrait) {
+  #splash .palms {
+    height: 46vh;
+  }
+}
+/* Wide, low screens: the progress moves beside the car */
+@media (max-height: 560px) and (orientation: landscape) {
+  #splash .sign {
+    top: 4vh;
+  }
+  #splash .meter {
+    left: auto;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: 18px;
+    width: 300px;
+    transform: none;
+  }
+  #splash .car {
+    left: 12vw;
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.45;
+  }
+}
+@keyframes sunset {
+  from {
+    transform: translateY(-34%);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(1.6%);
+  }
+  to {
+    transform: translateX(-1.6%);
+  }
+}
+@keyframes shimmer {
+  from {
+    transform: scaleX(0.42);
+  }
+  to {
+    transform: scaleX(1.08);
+  }
+}
+@keyframes pass {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes road {
+  to {
+    transform: translateX(-120px);
+  }
+}
+@keyframes cruise {
+  from {
+    transform: translate(-1.5%, 0);
+  }
+  to {
+    transform: translate(1.5%, -1.5px);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes flicker {
+  0%,
+  6%,
+  8%,
+  52%,
+  55%,
+  100% {
+    opacity: 1;
+  }
+  7%,
+  53.5% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash,
+  #splash * {
+    animation: none !important;
+    transition: none;
+  }
+}
+#welcome h1 {
   font: 800 clamp(36px, 8vw, 54px) / 0.98 var(--display);
   text-transform: uppercase;
   color: var(--cream);
   margin-bottom: 14px;
   text-wrap: balance;
 }
-#welcome h3 {
+#welcome h2 {
   font: 800 24px var(--display);
   text-transform: uppercase;
   color: var(--cream);
@@ -875,6 +1166,15 @@ body.drop::after {
 #welcome p {
   margin-bottom: 10px;
   max-width: 60ch;
+}
+#welcome details {
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+#welcome summary {
+  padding: 6px 0;
+  font-weight: 600;
+  cursor: pointer;
 }
 #welcome-problem {
   color: var(--accent);
@@ -909,8 +1209,11 @@ body.drop::after {
   color: #a9e4c4;
   font-weight: 600;
 }
+#welcome-install,
+#welcome-close {
+  margin: 8px 8px 0 0;
+}
 #welcome-install {
-  margin-left: 8px;
   padding: 10px 18px;
   font-weight: 700;
 }
@@ -1109,8 +1412,12 @@ body.drop::after {
 }
 #toast {
   position: absolute;
+  z-index: 45;
   left: 50%;
   top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   transform: translateX(-50%);
   max-width: 90vw;
   padding: 10px 16px;
@@ -1119,6 +1426,34 @@ body.drop::after {
   color: #2b0f22;
   font-weight: 600;
   box-shadow: 0 6px 20px #0008;
+}
+#toast .act {
+  flex: none;
+  margin: -3px 0;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #2b0f3e;
+  color: #fff;
+  font-weight: 700;
+}
+#toast .act:hover {
+  background: #47196a;
+}
+#toast .later {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: -3px -8px -3px -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 21px;
+  line-height: 1;
+}
+#toast .later:hover {
+  background: #2b0f2226;
 }
 
 @media (max-width: 900px) {
@@ -1155,7 +1490,7 @@ body.drop::after {
     width: 56px;
     height: 32px;
   }
-  #panel h1 {
+  #panel .brand {
     font-size: 34px;
   }
   #panel header p {
@@ -1425,24 +1760,53 @@ body.drop::after {
 #reader header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px 8px 18px;
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px 16px;
+  background:
+    linear-gradient(90deg, #2a1750e0, #4a2069a0 55%, #2a175080),
+    url('/sunset.svg') 50% 70% / cover;
+  border-bottom: 1px solid #ff8fc066;
 }
-#reader header a {
-  color: var(--soft);
-  font-size: 14px;
+#reader header > svg {
+  flex: none;
+  width: 44px;
+  height: 24px;
+}
+#reader header strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 800 25px/1.1 var(--display);
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--cream);
 }
 #reader .icon {
+  flex: none;
+  margin: 0;
+  display: grid;
+  place-items: center;
   width: 40px;
   height: 40px;
-  border: 0;
+  padding: 0;
+  border: 1px solid #ffffff3d;
   border-radius: 50%;
-  background: var(--raise);
-  color: var(--text);
+  background: #1a0d3ab0;
+  color: #fff;
   font-size: 22px;
+  line-height: 1;
   cursor: pointer;
+}
+#reader .icon:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #2b0f22;
+}
+#reader .icon svg {
+  width: 19px;
+  height: 19px;
 }
 #reader iframe {
   flex: 1;

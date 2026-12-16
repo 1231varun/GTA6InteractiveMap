@@ -12,6 +12,19 @@ export const FOG = /* glsl */ `
 vec3 haze(vec3 c, vec3 p){ float d=distance(cameraPosition,p); float t=smoothstep(uFogR.x,uFogR.y,d)*uFogK;
   // a little sunlight in the middle distance, so sea and sky don't blend to grey
   return mix(c,uFogC,t)+c_sun*vec3(.46,.2,.17)*t*(1.-t)*(1.-uNight); }`;
+/**
+ * The light a town gives off at night, so streets and walls are never lit by the moon alone: warm from lamps and
+ * windows, and pink, teal and violet where the nights are lively. It fades out with height and with distance,
+ * where the points of light in the ground shader take over. Needs NOISE before it.
+ */
+export const TOWN = /* glsl */ `
+float nightFall(){ return pow(uNight,1.4)*(1.-smoothstep(.17,.44,uPx)); }
+vec3 neonAt(vec2 p){ vec3 c=mix(vec3(1.,.24,.58),vec3(.16,.8,1.),smoothstep(.4,.6,vn(p*.31+3.))); return mix(c,vec3(.6,.3,1.),smoothstep(.55,.75,vn(p*.23+31.))); }
+// how built-up a spot is, and how lively: downtown and the beachfront are, the suburbs aren't
+vec2 townAt(vec2 p){ vec2 uv=(p-uFrom)/uSize; vec4 c=texture2D(uCoverA,uv,1.2); float sand=texture2D(uCoverB,uv,3.2).b;
+  float wide=texture2D(uCoverA,uv,3.8).b, built=smoothstep(.04,.5,max(c.b,wide*.85)); return vec2(built,clamp(smoothstep(.1,.4,c.a)+sand*2.6,0.,1.)*built*smoothstep(.1,.36,wide)); }
+vec3 townLight(vec2 p, float up){ float k=nightFall(); if(k<.01) return vec3(0.); vec2 t=townAt(p); float low=exp(-max(0.,up)*2.1);
+  return k*(vec3(.05,.07,.12)+vec3(.02,.01,.02)*t.x+vec3(1.,.64,.34)*t.x*(.035+.34*low)+neonAt(p)*t.y*(.05+.26*low)); }`;
 /** Tarmac with grain, long worn streaks and old repairs. Needs NOISE before it. */
 export const TARMAC = /* glsl */ `
 vec3 tarmac(vec2 p, float px){ float tiny=1.-smoothstep(.005,.02,px);

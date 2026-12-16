@@ -11,7 +11,10 @@ export interface BuiltFile {
 const MAP_OVERVIEW = /^survey\/[^/]+$/;
 const MAP_TILE = /^survey\/.+\//;
 /** Only useful online: for search engines, link previews and wrong addresses. */
-const ONLINE_ONLY = /^(sw\.js|404\.html|sitemap\.xml|robots\.txt|share\.jpg|google\w+\.html|\..*)$/;
+const ONLINE_ONLY =
+  /^(sw\.js|404\.html|sitemap\.xml|llms\.txt|\w{32}\.txt|robots\.txt|share\.jpg|google\w+\.html|\..*|.*\.md)$/;
+/** Each find's own page. The guide above it says the same, so that's where they lead without internet. */
+const ENTRY_PAGE = /^guides\/[^/]+\/[^/]+\//;
 const hash = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
 
 /** Writes the service worker for one exact set of files. Any change to them makes a new version. */
@@ -31,7 +34,9 @@ export function buildServiceWorker(files: readonly BuiltFile[]): string {
       2,
     );
   const map = fingerprints((path) => MAP_OVERVIEW.test(path));
-  const list = fingerprints((path) => ![ONLINE_ONLY, MAP_OVERVIEW, MAP_TILE].some((kind) => kind.test(path)));
+  const list = fingerprints(
+    (path) => ![ONLINE_ONLY, ENTRY_PAGE, MAP_OVERVIEW, MAP_TILE].some((kind) => kind.test(path)),
+  );
   const source = readFileSync(new URL('./service-worker.js', import.meta.url), 'utf8');
   // The worker's own code counts too, so a fix to it also reaches everyone.
   return source

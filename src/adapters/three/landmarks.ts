@@ -1,4 +1,13 @@
-import { AdditiveBlending, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3, type BufferGeometry, type Material } from 'three'; // prettier-ignore
+import {
+  Color,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type BufferGeometry,
+  type Material,
+} from 'three';
 import { FENCE, FLOODLIGHTS, GATES, PARKED } from '../../data/airbase';
 import { CLUB_SITES, LANDMARK_SITES, type LandmarkSite } from '../../data/landmark-sites';
 import { STATIONS } from '../../data/stations';
@@ -8,11 +17,11 @@ import type { RaisedBuilding } from '../../domain/survey-sites';
 import type { SurveyedLand } from '../../domain/surveyed-land';
 import { box, merge } from './geometry-kit';
 import { BLIMP_HEIGHT, antennaModel, blimpModel, landmarkModel, wheelModel } from './landmark-models';
+import { beamMaterial, beamModel, glowMaterial, glowModel } from './lights';
 import type { Materials } from './materials';
 import { equipmentModel, fenceModel, gateModel } from './military';
 import { displayColor } from './palette';
 import { signModel, type SignKind } from './station-signs';
-import { glowMaterial, glowModel } from './street-props';
 import type { SharedUniforms } from './uniforms';
 
 const UP = new Vector3(0, 1, 0);
@@ -25,23 +34,6 @@ const LAMPPOST = () =>
     box(5, 0.6, 0.8, 0, 24, 0, '#8f979d'),
     box(4.6, 1, 0.5, 0, 24.4, 0.4, '#fff3d0', 1),
   ]);
-
-/** A shaft of light: bright where it leaves the lamp, gone at the far end. It points along +z, in metres. */
-const beamModel = (length: number, spread: number) =>
-  new CylinderGeometry(spread, 0.4, length, 18, 1, true).translate(0, length / 2, 0).rotateX(Math.PI / 2); // prettier-ignore
-const beamMaterial = (uniforms: SharedUniforms, header: string) =>
-  new ShaderMaterial({
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    side: DoubleSide,
-    vertexShader: /* glsl */ `varying vec3 vC,vP,vNn; varying float vT;
-      void main(){ vT=uv.y; vC=instanceColor; vec4 w=instanceMatrix*vec4(position,1.); vP=w.xyz; vNn=normalize(mat3(instanceMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: /* glsl */ `${header} varying vec3 vC,vP,vNn; varying float vT;
-      void main(){ float shown=uNight*(1.-smoothstep(.1,.3,uPx)); if(shown<.02) discard; float side=abs(dot(normalize(vNn),normalize(cameraPosition-vP)));
-        gl_FragColor=vec4(vC*pow(clamp(1.-vT,0.,1.),1.6)*side*side*shown*.42*(1.-uPlain),1.); }`,
-  });
 
 /** Landmarks, the air base, and the signs and lights that make special places stand out. */
 export function createLandmarks(
@@ -162,7 +154,7 @@ export function createLandmarks(
     [-9, 9].map((dx) => ({ spot: at([game[0] + dx, game[1] + 4]), wide: 2.6, color: '#3f7dff' })),
   );
   const flashes = pool(flashing);
-  pool(CLUB_SITES.flatMap(({ game: [x, y] }) => [[-14, 0, '#ff3f9f'], [14, 4, '#36d7ff'], [0, -14, '#a052ff']].map(([dx, dy, color]) => ({ spot: at([x + (dx as number), y + (dy as number)]), wide: 3.2, color: color as string })))); // prettier-ignore
+  pool(CLUB_SITES.flatMap(({ game: [x, y] }) => [[-20, 0, '#7d1c49'], [20, 6, '#15607a'], [0, -20, '#45207a']].map(([dx, dy, color]) => ({ spot: at([x + (dx as number), y + (dy as number)]), wide: 5.2, color: color as string })))); // prettier-ignore
 
   const beam = beamMaterial(uniforms, header);
   const lamps = sitesOf('lighthouse').map((s) => at(s.game, (s.height ?? 32) * 0.87));

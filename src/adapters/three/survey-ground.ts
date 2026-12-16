@@ -4,7 +4,7 @@ import {
 import type { SurveySource } from '../../application/ports';
 import { COVER, COVER_LAYERS, EDGE_STEP, SHORE_STEP, SURFACE_LAYERS, TILE } from '../../domain/survey-format';
 import type { SurveyedLand } from '../../domain/surveyed-land';
-import { FOG, GROUND_VERTEX, NOISE, SKY, TARMAC, WATER, WAVES } from './shaders';
+import { FOG, GROUND_VERTEX, NOISE, SKY, TARMAC, TOWN, WATER, WAVES } from './shaders';
 import type { SharedUniforms } from './uniforms';
 
 /** Each sharper picture follows the camera as a square of 8 by 8 tiles. */
@@ -159,8 +159,8 @@ const f = (n: number) => n.toFixed(5);
 
 /** Looks up the sharpest picture that has arrived for a spot. Distances come out in map units. */
 const SURFACE = (scale: number) => /* glsl */ `
-uniform sampler2D uBaseA,uBaseB,uCoverA,uCoverB,uMiddleA,uMiddleB,uMiddleReady,uNearA,uNearB,uNearReady,uCloseA,uCloseB,uCloseReady;
-uniform vec4 uMiddleAt,uNearAt,uCloseAt; uniform vec2 uFrom,uSize;
+uniform sampler2D uBaseA,uBaseB,uMiddleA,uMiddleB,uMiddleReady,uNearA,uNearB,uNearReady,uCloseA,uCloseB,uCloseReady;
+uniform vec4 uMiddleAt,uNearAt,uCloseAt;
 bool sharper(vec2 p, vec4 at, sampler2D ready, out vec2 uv){ if(at.z<=0.) return false; vec2 off=abs(p-at.xy); uv=(p-uFrom)/(at.w*${f(ACROSS)});
   if(max(off.x,off.y)>at.z-at.w*.02) return false; return texture2D(ready,(floor(uv*${f(ACROSS)})+.5)/${f(ACROSS)}).r>.5; }
 void surfaceAt(vec2 p, vec2 uv, out vec4 a, out vec4 b){ vec2 t;
@@ -199,7 +199,7 @@ vec3 cityLights(vec2 p, vec2 uv, float px, float road, float hwy, vec4 cover, fl
   return sum*night*far; }`;
 
 const SCENIC = (scale: number) => /* glsl */ `
-uniform float uD,uRise; varying vec3 vP; varying vec3 vNn; ${NOISE} ${WAVES} ${FOG} ${SKY} ${WATER} ${TARMAC} ${SURFACE(scale)} ${CITY_LIGHTS}
+uniform float uD,uRise; varying vec3 vP; varying vec3 vNn; ${NOISE} ${WAVES} ${FOG} ${SKY} ${WATER} ${TARMAC} ${TOWN} ${SURFACE(scale)} ${CITY_LIGHTS}
 void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B);
   bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
@@ -215,6 +215,10 @@ void main(){
   #endif
   vec3 L=c_amb*(.72+.2*N.y)+c_sun*max(0.,dot(N,uDir))*.74; // slopes that face the sun stand out, so the hills can be read from far away
   L*=1.+clamp(dot(normalize(vNn).xz,normalize(uDir.xz))*1.25,-.4,.34)*(1.-uNight*.5); L*=1.-cloud;
+  // at night the town lights its own streets: lamps along the roads, and shopfronts and neon at the foot of each building
+  float fall=nightFall(); vec3 lit=vec3(0.); vec2 alive=vec2(0.);
+  if(fall>.01){ alive=townAt(p); float byRoad=exp(-max(0.,-road-.05)*1.7)*alive.x, byHouse=exp(min(0.,house)*2.1)*alive.x; vec3 neon=neonAt(p);
+    lit=fall*(vec3(.1,.14,.22)+vec3(1.,.6,.3)*byRoad*(.34+.5*vn(p*.8))+vec3(1.,.72,.42)*byHouse*.36+mix(neon*(.1+.8*byHouse),vec3(1.,.74,.5)*(.2+.5*byRoad),over(sand,.1))*alive.y); }
   // roads: pale from afar, so the network reads at a glance, and real tarmac closer in
   float close=1.-smoothstep(.09,.34,px); vec3 asph=tarmac(p,px), light=farRoad();
   // sea, rivers, lakes and pools: how deep comes from how dark the survey saw the water
@@ -225,6 +229,11 @@ void main(){
   deep=max(deep,3.*(1.-over(sand+.5,.3))); if(outside) deep=24.7;
   vec3 col=vec3(0.);
   if(d<aa){ col=water(p,max(0.,deep),n,px,far);
+    // at night pools are lit from within, and the bay holds long, broken reflections of the neon on its shores
+    if(fall>.01){ vec3 V=normalize(cameraPosition-vP); vec2 across=normalize(vec2(viewMatrix[0][0],viewMatrix[2][0])+1e-5), to=vec2(-across.y,across.x), s=vec2(dot(p,across),dot(p,to)); if(dot(to,V.xz)<0.) to=-to; vec2 shore=townAt(p-to*2.2)+townAt(p-to*6.);
+      float streak=smoothstep(.35,.85,vn(vec2(s.x*1.5,s.y*.16)))*(.4+.6*smoothstep(.3,.7,vn(vec2(s.x*1.1,s.y*3.2-uT*.7))));
+      col+=fall*(neonAt(p*.6)*shore.y*.34+vec3(1.,.62,.34)*shore.x*.16)*streak*(1.-V.y*.6);
+      col+=fall*vec3(.03,.3,.34)*alive.x*smoothstep(-2.2,-.1,d)*(1.-smoothstep(1.,4.,sea))*(1.-over(sand+.5,.3))*.55; col=mix(col,min(col,vec3(.62)),fall); }
     // piers and jetties sit on the water; a bridge only leaves its shadow
     float pier=over(deck,aa)*(1.-over(max(road,hwy)+.02,aa)), span=over(deck,aa)-pier;
     col=mix(col,mix(c_rock,c_road,.45)*(.9+.14*step(.5,fract((p.x+p.y)*3.))*near)*L,pier*.95);
@@ -246,6 +255,7 @@ void main(){
     float scrub=smoothstep(.54,.62,fb(p*.34+31.))*(1.-smoothstep(.1,.2,steep)); g=mix(g,mix(stone,mix(c_grass,c_forest,.55)*.92,scrub*.85),max(bare,cliff*(1.-ca.r*.6)));
     // shores: sand where the survey saw sand, a damp edge elsewhere
     g=mix(g,c_sand*(.94+.1*n2)*(1.+.025*sin(p.x*1.3+p.y*2.9+n*14.)*near),over(sand+(n3-.5)*.03,max(aa,.04)));
+    g=mix(g,g*vec3(1.16,1.,.74),over(sand,.1)*fall); // moonlit sand stays the colour of sand
     g=mix(g,mix(c_sand,c_wet,.5),(1.-smoothstep(.0,.16,d))*.55*(1.-over(paved,aa)));
     g*=1.-.22*(1.-smoothstep(.0,.3+.1*sin(uT*.55+n*11.),d))*(1.-over(paved,aa));
     // towns: paving, a kerb beside the road, and soft shade at the foot of each building
@@ -258,15 +268,15 @@ void main(){
     float line=over(road,aa+px*.15), isHwy=over(hwy+px*.5,aa+px*.35);
     // a kerb in town, with the gutter's shadow inside it, and a gravel shoulder in the country
     g=mix(g,mix(c_rock,c_sand,.4)*(.86+.28*vn(p*37.)*near),over(road+.07+.05*(n3-.5),max(aa,.035))*(1.-town)*.6*(1.-smoothstep(.1,.4,px)));
-    g=mix(g,mix(c_road,c_city,.3),band(road+.022,.02,max(.006,px*.4))*town*(1.-smoothstep(.05,.2,px))*.9);
+    g=mix(g,mix(c_road,c_city,.3),band(road+.022,.02,max(.006,px*.4))*town*(1.-smoothstep(.05,.2,px))*(.9-.78*fall));
     // driveways and car parks: pale concrete in slabs, with no markings
     vec3 drive=mix(mix(c_city,grey,.5),c_road,.3)*(.94+.07*n2); drive*=1.-.06*step(.95,max(fract(p.x*5.5),fract(p.y*5.5)))*near; g=mix(g,drive,over(lane,aa)*(1.-over(road,aa)));
     asph*=1.-.22*band(road-.012,.014,max(.006,px*.5))*town*near;
     vec3 street=mix(light,asph,close); g=mix(g,street,line);
     vec3 wide=mix(c_hw,asph,smoothstep(0.,.85,close)); g=mix(g,g*.6,over(hwy+.05+px*.8,aa+px*.5)*(1.-isHwy)*.6); g=mix(g,wide,isHwy);
     float ballast=over(rail-.01,aa)*(1.-line); g=mix(g,mix(c_rock,c_asph,.5)*(.88+.2*vn(p*31.)*near),ballast*.92);
-    g*=mix(L*1.12,vec3(dot(L,vec3(.33)))*1.2,max(line,isHwy)*.4);
-    g+=c_hw*uNight*(town*.03+line*.05*far+isHwy*mix(.02,.14,far)+(1.-smoothstep(.0,1.4,-hwy))*.03); g*=1.-.25*uNight*near*max(line,isHwy);
+    g*=mix(L*1.12,vec3(dot(L,vec3(.33)))*1.2,max(line,isHwy)*.4)+lit; g+=lit*.05; g=mix(g,min(g,vec3(.52)),fall); // a little of the light hangs in the air, and nothing on the ground burns out
+    g+=c_hw*uNight*(town*.03+line*.05*far+isHwy*mix(.02,.14,far)+(1.-smoothstep(.0,1.4,-hwy))*.03); g*=1.-.25*uNight*near*max(line,isHwy)*(1.-fall);
     g=mix(g,vec3(dot(g,vec3(.35,.5,.15)))*vec3(.9,.94,1.02),uFocus*.3);
     col=mix(col,g,smoothstep(-aa,aa,d));
   }
@@ -336,6 +346,11 @@ export function createSurveyGround(
     window('Near', 'near'),
     window('Close', 'close'),
   ];
+  // Everything else that stands in a town is lit by it too, so these are shared.
+  uniforms.uCoverA.value = coverA;
+  uniforms.uCoverB.value = coverB;
+  uniforms.uFrom.value.copy(from);
+  uniforms.uSize.value.copy(size);
   const own = {
     ...uniforms,
     ...middle.uniforms,
@@ -343,10 +358,6 @@ export function createSurveyGround(
     ...close.uniforms,
     uBaseA: { value: baseA },
     uBaseB: { value: baseB },
-    uCoverA: { value: coverA },
-    uCoverB: { value: coverB },
-    uFrom: { value: from },
-    uSize: { value: size },
   };
   const material = (fragment: string) =>
     new ShaderMaterial({ uniforms: own, vertexShader: GROUND_VERTEX, fragmentShader: header + fragment });

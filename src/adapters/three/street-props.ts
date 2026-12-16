@@ -1,11 +1,10 @@
-import { AdditiveBlending, BufferGeometry, ConeGeometry, Float32BufferAttribute, Group, Matrix4, ShaderMaterial, Vector3, type Material } from 'three'; // prettier-ignore
-import { AROUND_BASE } from '../../data/airbase';
+import { ConeGeometry, Group, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
 import { createRandom } from '../../domain/geometry';
-import { planStreetLife, type Fixture } from '../../domain/street-life';
-import type { SurveyedLand } from '../../domain/surveyed-land';
+import type { Fixture, StreetLife } from '../../domain/street-life';
 import { boatModel, distantBoat, type BoatKind } from './boats';
 import { ChunkedInstances, type Instance } from './chunked-instances';
 import { box, merge, part } from './geometry-kit';
+import { glowMaterial, glowModel } from './lights';
 import type { Materials } from './materials';
 import { displayColor } from './palette';
 import { planeModel } from './planes';
@@ -29,28 +28,6 @@ const umbrellaModel = () =>
     ]),
   ]);
 
-/** A soft round patch of light on the ground. */
-export function glowModel() {
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0, -1, -1, 0, 1, 1, 0, 1], 3)); // prettier-ignore
-  return g;
-}
-export const glowMaterial = (uniforms: SharedUniforms, header: string) =>
-  new ShaderMaterial({
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -10,
-    vertexShader: /* glsl */ `uniform float uRise; varying vec2 vK; varying vec3 vP,vC;
-      void main(){ vK=position.xz; vC=instanceColor; vec4 w=instanceMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: /* glsl */ `${header} varying vec2 vK; varying vec3 vP,vC;
-      void main(){ if(uNight<.02) discard; float r=length(vK), a=max(0.,1.-r); float far=smoothstep(uFogR.x,uFogR.y,distance(cameraPosition,vP))*uFogK;
-        gl_FragColor=vec4(vC*a*a*uNight*.95*(1.-far)*(1.-uPlain),1.); }`,
-  });
-
 const matrixFor = ({ x, y, h, turn }: Fixture, scale = 1) =>
   new Matrix4()
     .makeRotationY(turn)
@@ -59,14 +36,12 @@ const matrixFor = ({ x, y, h, turn }: Fixture, scale = 1) =>
 
 /** Everything that stands still along the streets, on the beaches and at the piers. */
 export function createStreetProps(
-  land: SurveyedLand,
+  { lamps, parked, moored, umbrellas, planes }: StreetLife,
   materials: Materials,
   uniforms: SharedUniforms,
   header: string,
   range: number,
 ) {
-  // prettier-ignore
-  const { lamps, parked, moored, umbrellas, planes } = planStreetLife(land, AROUND_BASE.map((p) => land.frame.toMap(p)));
   const random = createRandom(77);
   const pick = <T>(list: readonly T[]) => list[(random() * list.length) | 0];
   const group = new Group();
@@ -90,11 +65,11 @@ export function createStreetProps(
   };
   const white = displayColor('#ffffff');
   add(lamps.map((f) => ({ matrix: matrixFor(f), color: white })), lampModel(), range * 0.55); // prettier-ignore
-  const warm = [displayColor('#ffd9a0'), displayColor('#ffcf9a'), displayColor('#ffe6c2')];
+  const warm = [displayColor('#ffb765'), displayColor('#ffc27c'), displayColor('#ffdba8')];
   const pools = lamps.map((f) => {
     // The light falls under the head, which reaches out over the road.
     const [x, y] = [f.x + Math.cos(f.turn) * 0.16, f.y - Math.sin(f.turn) * 0.16];
-    return { matrix: matrixFor({ ...f, x, y, h: f.h + 0.035 }, 0.85), color: pick(warm) };
+    return { matrix: matrixFor({ ...f, x, y, h: f.h + 0.035 }, 1.7), color: pick(warm) };
   });
   add(pools, glowModel(), range * 2.4, { material: glowMaterial(uniforms, header), chunk: 90 });
 

@@ -25,7 +25,8 @@ export class OfflineCopy {
     try {
       const registration = await serviceWorker.register('sw.js', { updateViaCache: 'none' });
       serviceWorker.addEventListener('controllerchange', () => {
-        if (hadCopy) this.notifier.notify('Afterglow was updated. Reload to see the new version');
+        if (hadCopy)
+          this.notifier.notify('A new version of Afterglow is ready.', { label: 'Reload', run: () => location.reload() }); // prettier-ignore
       });
       await serviceWorker.ready;
       this.onReady();
