@@ -36,6 +36,8 @@ export interface Pin {
   game?: Vec2;
   /** Imported: a name and a position, with no written steps. */
   imported?: boolean;
+  /** The entry this one belongs to, such as the wreck a relic lies in. */
+  partOf?: string;
   /** Set when the place can be entered. */
   interior?: string;
   /** Photo pair, when the photos are on this computer. */
@@ -44,6 +46,13 @@ export interface Pin {
 
 /** Written by hand from published guides. */
 export type GuideEntry = Pin;
+
+/** Our own directions for an imported marker. */
+export interface MarkerNote {
+  partOf: string;
+  steps: string[];
+  sources: string[];
+}
 
 type MarkerRow = [id: string, x: number, y: number, name: string | 0, low?: number, code?: string];
 export interface MarkerFile {
@@ -61,6 +70,7 @@ export function buildPins(
   places: Places,
   landform: Landform,
   projection: Projection,
+  notes: Readonly<Record<string, MarkerNote>> = {},
 ): Pin[] {
   const towns = Object.entries(places).filter(([, p]) => p.tier > 1 && !p.water);
   const nearestPlace = (x: number, y: number) => {
@@ -86,7 +96,8 @@ export function buildPins(
       const [x, y] = settle(projection.toMap([X, Y]), underwater);
       return {
         id, cat: c as Category, name: name || l, label: l, description: name ? l : '', x, y, game: [X, Y],
-        underwater, code, place: nearestPlace(x, y), steps: [], sources: [IMPORT_SOURCE], imported: true,
+        underwater, code, place: nearestPlace(x, y), imported: true,
+        partOf: notes[id]?.partOf, steps: notes[id]?.steps ?? [], sources: [IMPORT_SOURCE, ...(notes[id]?.sources ?? [])],
       }; // prettier-ignore
     }),
   );

@@ -46,7 +46,7 @@ ul.grid li{margin:0}ul.grid a{display:block;height:100%;padding:13px 15px;backgr
 ul.grid a:hover{border-color:var(--accent)}ul.grid strong{display:block}ul.grid span{color:var(--soft);font-size:15px}
 ul.names{columns:3 220px;gap:26px;margin:0 0 14px;padding-left:20px;font-size:15.5px}ul.names a{color:var(--text)}
 .table{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}td b{white-space:nowrap}
-footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}footer div{max-width:1080px;margin:auto;padding:20px}
+footer a{color:inherit}details{margin:0 0 10px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,monospace;color:var(--soft);background:var(--raise);padding:14px;border-radius:10px}td:first-child{min-width:150px}footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}footer div{max-width:1080px;margin:auto;padding:20px}
 ul.jump{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0}ul.jump li{margin:0}ul.jump a{display:block;padding:6px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--text);font-size:15px}ul.jump a:hover{border-color:var(--accent)}
 @media(max-width:520px){header.top div{gap:12px;padding:9px 14px;flex-wrap:nowrap}.brand{font-size:28px}header.top a{font-size:15px;white-space:nowrap}header.top .brand{font-size:28px}.open{padding:7px 11px}}
 @media(max-width:760px){.lead{grid-template-columns:1fr}.map{max-height:360px}body{font-size:16px}}
@@ -111,7 +111,7 @@ ${isHidden ? '' : [breadcrumbs, ...schema].map(json).join('\n')}
 ${body}
 </main>
 <footer><div><p>The facts here come from published fan guides and were last updated on ${new Date(`${SITE.updated}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}. We haven't checked them in the game ourselves.</p>
-<p>Afterglow is an unofficial fan project with no connection to Rockstar Games or Take-Two. Grand Theft Auto and its place and item names belong to their owners.</p></div></footer>
+<p>Afterglow is an unofficial fan project with no connection to Rockstar Games or Take-Two. Grand Theft Auto and its place and item names belong to their owners. <a href="${root}credits/">Credits and licences</a></p></div></footer>
 </body>
 </html>
 `;

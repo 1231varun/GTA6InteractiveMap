@@ -50,6 +50,7 @@ function body(ui: Ui, pin: Pin) {
       `<p class="in" style="--c:${INTERIORS[pin.interior as InteriorKind].color}">You can go inside</p>`,
     photos(pin),
     pin.imported &&
+      !pin.steps.length &&
       '<p class="note" style="margin-top:8px">Position only. There are no written steps for this one yet.</p>',
     pin.steps.length &&
       `<h3>How to get it</h3><ol>${pin.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`,

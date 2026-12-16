@@ -178,6 +178,7 @@ const FAMILY: Record<string, string[]> = {
 };
 const ALIAS: Record<string, string | null> = {
   'h-jason': null,
+  'u-kenton': 'islanddreams boatcharter',
   'o-anchor': 'rusty anchor',
   'c-tower': 'badger r d tower',
   'c-carrier': 'leonida carrier warehouse',

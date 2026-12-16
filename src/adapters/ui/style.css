@@ -829,6 +829,9 @@ body.drop::after {
   border: 1px solid var(--line);
   border-radius: 16px;
 }
+#welcome .note a {
+  color: inherit;
+}
 #welcome-close {
   padding: 10px 18px;
   background: var(--accent);

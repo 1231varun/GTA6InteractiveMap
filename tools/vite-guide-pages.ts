@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite';
+import { readLicences } from './licences.ts';
 
 /** Serves the guide pages while the app runs on this computer. A build writes them to files instead. */
 export function guidePages(): Plugin {
@@ -7,12 +8,12 @@ export function guidePages(): Plugin {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const path = (request.url ?? '').split('?')[0];
-        if (!/^\/guides(\/|$)/.test(path)) return next();
+        if (!/^\/(guides|credits)(\/|$)/.test(path)) return next();
         void (async () => {
           try {
             const pages = await server.ssrLoadModule('/src/adapters/pages/guide-pages.ts');
             const data = await server.ssrLoadModule('/src/guide-data.ts');
-            const files = pages.buildGuidePages(data.buildWorld(1024).pins, data.places) as {
+            const files = pages.buildGuidePages(data.buildWorld(1024).pins, data.places, readLicences()) as {
               path: string;
               content: string;
             }[];

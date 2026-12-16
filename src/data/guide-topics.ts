@@ -10,6 +10,8 @@ export interface GuideTopic {
   title: (n: number) => string;
   heading: string;
   intro: string;
+  /** How it works, for topics that need explaining first. */
+  how?: string[];
 }
 
 /** One guide page each. Only categories with written entries get a page: a list of names helps nobody. */
@@ -152,10 +154,28 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     slug: 'underwater-finds',
     categories: ['dive'],
     name: 'Underwater finds',
-    title: () => 'GTA 6 shipwrecks and underwater locations',
-    heading: 'GTA 6 shipwreck and underwater locations',
+    title: () => 'GTA 6 underwater locations: plane, ship and yacht wrecks',
+    heading: 'GTA 6 underwater locations',
     intro:
       'Sunken planes, ships and other finds beneath the waves. Nearly all of them need a boat, and the deeper ones need a good supply of air.',
+  },
+  {
+    slug: 'shipwrecks',
+    categories: ['treasure'],
+    name: "Kenton's shipwrecks",
+    title: () => "GTA 6 shipwreck locations: all 41 of Kenton's relics",
+    heading: "GTA 6 shipwrecks: Kenton's treasure locations",
+    intro:
+      "Every wreck and dive site in Kenton's treasure hunt, with all 41 relics. For each one you get the distance and direction from the middle of the site, and what to look for when you're close.",
+    how: [
+      'Finish Island Dreams, an early Jason mission. It introduces Kenton Rees, who runs the boat charter on Key Lento.',
+      'Wait for him to get in touch. Purple search areas then appear on the map, out at sea.',
+      'Take the scuba gear from the back of his yellow boat or the dock. It comes with the metal detector.',
+      'Stop inside a search area, dive, and sweep with the detector. Follow its green light to each find.',
+      'Some finds are in buried chests. Hold both triggers and tap X (A on Xbox) to pull the chest free, then open it.',
+      "Sell your finds at the counter in Kenton's shop. Guides report $200 for each relic.",
+      "You need five of the seven sets for 100%. Nuestra Señora del Ocio is the practice wreck and isn't one of them.",
+    ],
   },
   {
     slug: 'activities',

@@ -3,8 +3,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GUIDE_TOPICS, REGION_PAGES } from '../../data/guide-topics';
 import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
+import { offsetBetween } from '../../domain/compass';
 import type { Pin } from '../../domain/pins';
 import { buildWorld, places } from '../../guide-data';
+import { readLicences } from '../../../tools/licences';
 import { buildGuidePages, type SiteFile } from './guide-pages';
 
 let pins: Pin[];
@@ -12,7 +14,7 @@ let files: SiteFile[];
 let pages: SiteFile[];
 beforeAll(() => {
   pins = buildWorld(512).pins;
-  files = buildGuidePages(pins, places);
+  files = buildGuidePages(pins, places, readLicences());
   pages = files.filter((f) => f.path.endsWith('/index.html'));
 });
 const find = (html: string, pattern: RegExp) => pattern.exec(html)?.[1].replace(/&amp;/g, '&') ?? '';
@@ -22,7 +24,7 @@ const descriptionOf = (html: string) => find(html, /name="description"\s+content
 describe('guide pages', () => {
   it('makes a page for every topic and region', () => {
     expect(REGION_PAGES).toHaveLength(REGIONS.length);
-    expect(pages).toHaveLength(1 + GUIDE_TOPICS.length + REGIONS.length);
+    expect(pages).toHaveLength(2 + GUIDE_TOPICS.length + REGIONS.length);
   });
 
   it('gives each page its own title and description, short enough for a search result', () => {
@@ -57,8 +59,36 @@ describe('guide pages', () => {
       }
     }
     const welcome = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
-    for (const [, href] of welcome.matchAll(/href="(guides\/[^"]*)"/g))
+    for (const [, href] of welcome.matchAll(/href="((?:guides|credits)\/[^"]*)"/g))
       expect(byAddress.has(SITE.url + href), href).toBe(true);
+  });
+
+  it('places all 41 relics at the right seven sites', () => {
+    const relics = pins.filter((p) => p.partOf);
+    expect(relics).toHaveLength(41);
+    const sites = new Map(pins.filter((p) => p.cat === 'treasure' && !p.imported).map((p) => [p.id, p]));
+    for (const relic of relics) {
+      const { metres } = offsetBetween(sites.get(relic.partOf!)!.game!, relic.game!);
+      expect(metres, relic.name).toBeLessThan(45);
+      expect(relic.steps[0].length).toBeGreaterThan(5);
+    }
+    expect(new Set(relics.map((p) => p.partOf)).size).toBe(7);
+    const page = pages.find((p) => p.path === 'guides/shipwrecks/index.html')!.content;
+    for (const relic of relics) expect(page).toContain(`id="${relic.id}"`);
+    expect(page).not.toMatch(/undefined|NaN/);
+  });
+
+  it('credits everything visitors receive, with full licences', () => {
+    const page = pages.find((p) => p.path === 'credits/index.html')!.content;
+    for (const name of ['three.js', 'Sofia Sans', 'jeanropke', 'gta6map', 'Rockstar Games'])
+      expect(page).toContain(name);
+    expect(page).toContain('Permission is hereby granted');
+    expect(page).toContain('SIL OPEN FONT LICENSE');
+    const { dependencies } = JSON.parse(
+      readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
+    );
+    // Anything new that ships to visitors needs its own credit and licence here.
+    expect(Object.keys(dependencies)).toEqual(['three']);
   });
 
   it('never gives the story away', () => {

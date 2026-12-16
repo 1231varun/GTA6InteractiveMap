@@ -4,7 +4,7 @@ An unofficial field guide and 2D/3D interactive map for exploring Leonida in GTA
 
 **Live site:** <https://1231varun.github.io/GTA6InteractiveMap/>
 
-- 5,165 searchable pins, with steps, codes, sources and progress tracking
+- 5,163 searchable pins, with steps, codes, sources and progress tracking
 - An original map in two styles: **Scenic**, with realistic water, light and traffic, and **Streets**, a clean road map
 - 3D cities, with 703 places you can walk into
 - Your own map images, or map tiles kept on this computer, as extra layers
@@ -75,4 +75,14 @@ The site is public. Local tiles and photos are never part of it, and progress is
 - [Architecture](docs/architecture.md): how the code is organised, and why
 - [Data sources](docs/data-sources.md): where everything comes from, and how local tiles work
 
-Afterglow is a fan project with no connection to Rockstar Games or Take-Two. Place and item names belong to their owners.
+## Credits
+
+- **[three.js](https://threejs.org/)** by mrdoob and the three.js authors (MIT) draws the map.
+- **[Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans)** by The Sofia Sans Project Authors (SIL Open Font License 1.1) is the lettering.
+- **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** by jeanropke collected the names and positions behind most of the pins, and allows that data to be reused.
+- **[gta6map](https://github.com/gta6map/gta6map.github.io)** and its contributors (public domain) set the tile format and inspired the pins.
+- The written entries are based on facts from the fan guides listed on the [credits page](https://1231varun.github.io/GTA6InteractiveMap/credits/), which also has the licences in full.
+
+When you add something made by someone else, add it to `src/data/credits.ts`. If it ships to visitors, add its licence to `tools/licences.ts` too.
+
+Afterglow is a fan project with no connection to Rockstar Games or Take-Two. Grand Theft Auto and its place and item names belong to their owners.

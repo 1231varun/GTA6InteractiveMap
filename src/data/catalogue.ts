@@ -315,6 +315,16 @@ export const SOURCES: Record<string, [name: string, url: string]> = {
   RX: ['GTA Xtreme, hidden cars', 'https://www.gta-xtreme.com/gta-6/locations/hidden-cars'],
   RS: ['GTA Scoop, rare cars', 'https://gtascoop.com/guides/gta-6-rare-car-locations/'],
   RG: ['Game Brief, rare cars', 'https://www.gamebrief.net/gta-6/gta-6-rare-cars-locations'],
+  KG: [
+    "KeenGamer, Kenton's treasure sets",
+    'https://www.keengamer.com/articles/guides/gta-6-all-7-kentons-treasure-set-locations-and-rewards/',
+  ],
+  TW: ['TechWiser, shipwreck locations', 'https://techwiser.com/kenton-sets-locations-gta-6/'],
+  VY: [
+    "Vice City Hustle, Kenton's treasures",
+    'https://www.vicecityhustle.com/guides/gta-6-kentons-treasures',
+  ],
+  BM: ['GTA BOOM, treasure hunting', 'https://www.gtaboom.com/gta-6-treasure-hunting-2b73'],
   RC: ['GTA Culture, rare cars', 'https://gtaculture.com/guides/gta-6-rare-cars-locations'],
 };
 
@@ -370,7 +380,13 @@ export const TOTALS: [string, string, string, string, Category][] = [
     'All of them are needed. 29 are in Mariana County, 2 in Kelly, 1 in Vice-Dale and 1 in Leonard.',
     'dive',
   ],
-  ["Kenton's dive sites", '7', '5', 'Needs the metal detector from Island Dreams in Chapter 1.', 'dive'],
+  [
+    "Kenton's treasure sets",
+    '7',
+    '5',
+    'Needs the metal detector from Island Dreams in Chapter 1. The practice wreck, Nuestra Señora del Ocio, is not one of the seven.',
+    'treasure',
+  ],
   ['Meditation spots', '18 at 10 places', '15', 'Boosts your Focus stat and counts toward a trophy.', 'fun'],
   [
     'Unique playlists',
