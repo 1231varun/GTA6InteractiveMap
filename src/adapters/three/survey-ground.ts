@@ -225,12 +225,14 @@ void main(){
   // surf belongs on beaches; rivers and ponds lie still
   deep=max(deep,3.*(1.-over(sand+.5,.3))); if(outside) deep=24.7;
   vec3 col=vec3(0.);
+  // ponds and canals are marked in the plan for the greens
+  float natural=smoothstep(.82,.98,cb.g), green=min(1.,cb.g*1.275); gMurk=natural;
   if(d<aa){ col=water(p,max(0.,deep),n,px,far);
     // at night pools are lit from within, and the bay holds long, broken reflections of the neon on its shores
     if(fall>.01){ vec3 V=normalize(cameraPosition-vP); vec2 across=normalize(vec2(viewMatrix[0][0],viewMatrix[2][0])+1e-5), to=vec2(-across.y,across.x), s=vec2(dot(p,across),dot(p,to)); if(dot(to,V.xz)<0.) to=-to; vec2 shore=townAt(p-to*2.2)+townAt(p-to*6.);
       float streak=smoothstep(.35,.85,vn(vec2(s.x*1.5,s.y*.16)))*(.4+.6*smoothstep(.3,.7,vn(vec2(s.x*1.1,s.y*3.2-uT*.7))));
       col+=fall*(neonAt(p*.6)*shore.y*.34+vec3(1.,.62,.34)*shore.x*.16)*streak*(1.-V.y*.6);
-      col+=fall*vec3(.03,.3,.34)*alive.x*smoothstep(-2.2,-.1,d)*(1.-smoothstep(1.,4.,sea))*(1.-over(sand+.5,.3))*.55; col=mix(col,min(col,vec3(.62)),fall); }
+      col+=(1.-natural)*fall*vec3(.03,.3,.34)*alive.x*smoothstep(-2.2,-.1,d)*(1.-smoothstep(1.,4.,sea))*(1.-over(sand+.5,.3))*.55; col=mix(col,min(col,vec3(.62)),fall); }
     // piers and jetties sit on the water; a bridge only leaves its shadow
     float pier=over(deck,aa)*(1.-over(max(road,hwy)+.02,aa)), span=over(deck,aa)-pier;
     col=mix(col,mix(c_rock,c_road,.45)*(.9+.14*step(.5,fract((p.x+p.y)*3.))*near)*L,pier*.95);
@@ -261,22 +263,28 @@ void main(){
     g*=1.-.22*(1.-smoothstep(.0,.3+.1*sin(uT*.55+n*11.),d))*(1.-over(paved,aa));
     // towns: paving, a kerb beside the road, and soft shade at the foot of each building
     vec3 grey=vec3(dot(c_city,vec3(.35,.45,.2))); vec3 slab=mix(mix(c_city,grey,.42),c_asph,.16)*(.95+.08*n2); slab*=1.-.05*step(.93,max(fract(p.x*2.2),fract(p.y*2.2)))*near; g=mix(g,slab,town);
-    g*=1.-.34*(1.-smoothstep(.0,.16,-house))*step(house,aa)*(1.-smoothstep(.2,.6,px)); g=mix(g,slab*.8,over(house,aa)*.25);
-    // grass along the kerb and in the yards, everywhere but the densest streets
-    float built=texture2D(uCoverA,uv,3.4).a, dense=max(smoothstep(.34,.62,ca.a),1.-smoothstep(.1,.17,built)); if(town>.01&&dense<.99&&road<.1){
-      float yard=smoothstep(.53,.56,fb(p*.85+50.))*step(road,-.2)*step(house,-.07)*step(lane,-.06);
-      float verge=band(road+.125,.055,max(.02,px*.6))*smoothstep(.36,.46,vn(p*1.7+8.))*step(house,-.05)*step(lane,-.03); vec3 lawn=mix(c_grass,c_forest,.22)*(.9+.2*n3);
-      g=mix(g,lawn,clamp(max(yard*.92,verge)*town*(1.-dense)*step(deck,0.),0.,1.)*(1.-smoothstep(.5,1.4,px)*.6)); }
+    g*=1.-.24*(1.-smoothstep(.0,.16,-house))*step(house,aa)*(1.-smoothstep(.2,.6,px)); g=mix(g,slab*.8,over(house,aa)*.25);
+    // a town's open ground: a pavement beside the road, then lawn, unless the buildings stand too close together for it
+    slab*=.95+.1*vn(p*.23+7.); g=mix(g,slab,town*step(-house,2.2)*.5);
+    float byHighway=smoothstep(-.75,-.35,hwy), walk=mix(.23,.05,byHighway);
+    if(town>.01&&road<.02){
+      float wide=px*.8, free=smoothstep(walk-wide*.5,walk+.015+wide,-road)*smoothstep(.02,.045+wide,-lane)*smoothstep(.045,.075+wide,-house)*step(rail,-.02), ragged=(n2-.5)*.34+(vn(p*.31+50.)-.5)*.3;
+      float lawn=smoothstep(.47,.53,green+ragged*(1.-smoothstep(.75,.95,green)))*free; float stripes=.975+.05*step(.5,fract(dot(p,vec2(.34,.2))));
+      g=mix(g,mix(mix(c_grass,c_forest,.42),c_farm,.1)*(.88+.14*n2+.1*(n3-.5)*near)*mix(1.,stripes,near),lawn*town); }
+    // reeds and wet earth around a pond
+    g=mix(g,mix(c_forest,c_wet,.45)*(.72+.3*n3),(1.-smoothstep(.03,.1+.06*n3,d))*natural*(1.-over(road,aa)));
     float line=over(road,aa+px*.15), isHwy=over(hwy+px*.5,aa+px*.35);
     // a kerb in town, with the gutter's shadow inside it, and a gravel shoulder in the country
     g=mix(g,mix(c_rock,c_sand,.4)*(.86+.28*vn(p*37.)*near),over(road+.07+.05*(n3-.5),max(aa,.035))*(1.-town)*.6*(1.-smoothstep(.1,.4,px)));
-    g=mix(g,mix(c_road,c_city,.3),band(road+.022,.02,max(.006,px*.4))*town*(1.-smoothstep(.05,.2,px))*(.9-.78*fall));
-    // driveways and car parks: pale concrete in slabs, with no markings
-    vec3 drive=mix(mix(c_city,grey,.5),c_road,.3)*(.94+.07*n2); drive*=1.-.06*step(.95,max(fract(p.x*5.5),fract(p.y*5.5)))*near; g=mix(g,drive,over(lane,aa)*(1.-over(road,aa)));
+    g=mix(g,mix(c_road,c_city,.3),band(road+.022,.02,max(.006,px*.4))*town*(1.-smoothstep(.05,.2,px))*(.9-.78*fall)*(1.-.8*byHighway));
+    // paths are pale concrete in slabs. Car parks are worn asphalt with a concrete edge
+    vec3 drive=mix(mix(c_city,grey,.5),c_road,.3)*(.94+.07*n2); drive*=1.-.06*step(.95,max(fract(p.x*5.5),fract(p.y*5.5)))*near;
+    drive=mix(drive,mix(c_asph,mix(c_city,grey,.5),.3)*(.9+.16*vn(p*1.9+3.)+.08*(vn(p*37.)-.5)*near),smoothstep(.06,.09+px*.5,lane)); g=mix(g,drive,over(lane,aa)*(1.-over(road,aa)));
     asph*=1.-.22*band(road-.012,.014,max(.006,px*.5))*town*near;
     vec3 street=mix(light,asph,close); g=mix(g,street,line);
     vec3 wide=mix(c_hw,asph,smoothstep(0.,.85,close)); g=mix(g,g*.6,over(hwy+.05+px*.8,aa+px*.5)*(1.-isHwy)*.6); g=mix(g,wide,isHwy);
-    float ballast=over(rail-.01,aa)*(1.-line); g=mix(g,mix(c_rock,c_asph,.5)*(.88+.2*vn(p*31.)*near),ballast*.92);
+    float ballast=over(rail-.01,aa)*(1.-line); // gravel under the tracks, or a smooth concrete bed between the towers
+    vec3 bed=mix(mix(mix(c_rock,c_asph,.62),c_city,.12)*(.94+.1*vn(p*43.)*near),slab*(.86-.2*band(rail-.05,.018,max(.006,px*.5))*near),town*(1.-smoothstep(.2,.5,green))); g=mix(g,bed,ballast*.88);
     g*=mix(L*1.12,vec3(dot(L,vec3(.33)))*1.2,max(line,isHwy)*.4)+lit; g+=lit*.05; g=mix(g,min(g,vec3(.52)),fall); // a little of the light hangs in the air, and nothing on the ground burns out
     g+=c_hw*uNight*(town*.03+line*.05*far+isHwy*mix(.02,.14,far)+(1.-smoothstep(.0,1.4,-hwy))*.03); g*=1.-.25*uNight*near*max(line,isHwy)*(1.-fall);
     // at night the streets are still damp from the last shower, and throw the lights back at you

@@ -64,22 +64,25 @@ void main(){ vNn=normal; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Posi
 /** Water with waves, reflections and surf. Needs NOISE, WAVES and SKY before it. */
 export const WATER = /* glsl */ `
 float surf(float v,float w,float a){ return 1.-smoothstep(w-a,w+a,abs(v)); }
+// 0 for the clear, shallow sea, 1 for ponds and canals: still, dark and green, with nothing to see at the bottom
+float gMurk=0.;
 vec3 water(vec2 p,float dep,float n,float px,float far){
+  vec3 thin=mix(c_shallow,mix(c_wet,c_mid,.35)*.82,gMurk), middle=mix(c_mid,mix(c_wet,c_mid,.5)*.68,gMurk), full=mix(c_deep,mix(c_forest,c_mid,.5)*.66,gMurk);
   float q=max(0.,dep+(n-.5)*7.*smoothstep(1.,8.,dep));
   vec3 V=normalize(cameraPosition-vP); float low=px/max(.1,V.y*V.y); // waves blur sooner when seen at a low angle
-  vec2 g=swell(p,uT,low); vec3 N=normalize(vec3(-g.x,1.,-g.y));
+  vec2 g=swell(p,uT,low)*(1.-.62*gMurk); vec3 N=normalize(vec3(-g.x,1.,-g.y));
   // what you see through the surface
-  vec3 T=exp(-q*vec3(.46,.15,.12)); vec3 bed=c_sand*(.82+.16*n);
+  vec3 T=exp(-q*vec3(.46,.15,.12)); vec3 bed=mix(c_sand,c_wet*.6,gMurk)*(.82+.16*n);
   #ifdef RICH
   float c1=vnd(p*1.15+g*1.6+vec2(uT*.16,0.)).x, c2=vnd(p*1.55-g*1.3-vec2(0.,uT*.19)).x;
-  bed+=c_sun*pow(1.-abs(c1-c2),9.)*.42*(1.-smoothstep(.05,.22,px));
+  bed+=(1.-gMurk)*c_sun*pow(1.-abs(c1-c2),9.)*.42*(1.-smoothstep(.05,.22,px));
   #endif
-  vec3 body=mix(mix(c_shallow,c_mid,smoothstep(.6,7.,q)),c_deep,smoothstep(6.,38.,q));
-  vec3 col=mix(body,bed*mix(vec3(1.),c_shallow,.45),T*.8);
+  vec3 body=mix(mix(thin,middle,smoothstep(.6,7.-4.*gMurk,q)),full,smoothstep(6.-5.*gMurk,38.-32.*gMurk,q));
+  vec3 col=mix(body,bed*mix(vec3(1.),c_shallow,.45),T*(.8-.6*gMurk));
   col*=.96+.5*g.x*(1.-far);
   // what the surface reflects
   float cosV=max(dot(N,V),0.), F=.02+.98*pow(1.-cosV,5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
-  col=col*(1.-F*.62)+skyAt(R)*F*.8; // keeps the sea's colour where a plain blend would turn it grey
+  col=col*(1.-F*.62)+skyAt(R)*(F*.8+gMurk*(.1+.5*g.x)); // keeps the sea's colour where a plain blend would turn it grey
   float s=max(dot(R,uDir),0.); col+=c_sun*(pow(s,260.)*1.5+pow(s,34.)*.2)*(1.-uNight*.35)*(1.-far*(.5+.42*uNight));
   // surf that rolls in and breaks up
   float t=uT*.55+n*11., br=vn(p*2.6+vec2(uT*.3,-uT*.2))*.65+vn(p*6.5-uT*.4)*.35, near=1.-smoothstep(.12,.5,px);

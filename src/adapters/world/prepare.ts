@@ -1,7 +1,10 @@
 import { RUNWAYS } from '../../data/runways';
+import { AROUND_BASE } from '../../data/airbase';
 import type { Party } from '../../domain/crowds';
+import { planGreens } from '../../domain/greens';
 import type { GroundGrid } from '../../domain/ground-grid';
 import { STATE_SCALE, stateFrame } from '../../domain/state-frame';
+import { planPlanes } from '../../domain/street-life';
 import {
   COVER,
   COVER_LAYERS,
@@ -70,14 +73,20 @@ function halve(data: Uint8Array, width: number): Uint8Array {
   return out;
 }
 
-/** The ground shader reads these four first, then the rest. */
+/** The ground shader reads these four first, then the rest. The plan for the greens takes the place of plain grass. */
 const COVER_ORDER = [COVER.forest, COVER.field, COVER.urban, COVER.building, COVER.park, COVER.grass, COVER.sand, COVER.depth]; // prettier-ignore
 
-function planGround({ survey }: SurveyedLand, grid: GroundGrid, isLight: boolean): GroundPlan {
+function planGround(
+  { survey }: SurveyedLand,
+  grid: GroundGrid,
+  greens: Uint8Array,
+  isLight: boolean,
+): GroundPlan {
+  // prettier-ignore
   const { info, base, cover } = survey;
   const arranged = new Uint8Array(cover.length);
   for (let i = 0; i < cover.length; i += COVER_LAYERS)
-    COVER_ORDER.forEach((layer, k) => (arranged[i + k] = cover[i + layer]));
+    COVER_ORDER.forEach((layer, k) => (arranged[i + k] = layer === COVER.grass ? greens[i / COVER_LAYERS] : cover[i + layer])); // prettier-ignore
   const full = split(base, SURFACE_LAYERS);
   const n = isLight ? 2 : 1;
   return {
@@ -101,7 +110,9 @@ export function* prepareWorld(survey: Survey, wishes: Wishes): Generator<WorldPa
   });
   const lines = [...survey.lines.filter((l) => l.kind !== 'runway'), ...runways];
   const land = new SurveyedLand({ ...survey, lines }, stateFrame, STATE_SCALE, measuredPlaces);
-  yield { part: 'ground', ...planGround(land, land.ground, wishes.isLight) };
+  // The docks are the one place where open ground really is a concrete yard.
+  const greens = planGreens(land, [{ ...measuredPlaces.port, radius: 26 }]);
+  yield { part: 'ground', ...planGround(land, land.ground, greens, wishes.isLight) };
 
   const { buildings, sites, helipads } = planBuildings(survey, land, wishes.doors);
   yield { part: 'sites', sites };
@@ -110,10 +121,11 @@ export function* prepareWorld(survey: Survey, wishes: Wishes): Generator<WorldPa
   yield { part: 'shapes', name: 'structures', tiles: planStructures(land) };
   yield { part: 'landmarks', facts: planLandmarks(land, buildings) };
   yield { part: 'tracks', tracks: planTracks(land, wishes.boats) };
-  yield { part: 'things', layers: planTrees(land, wishes.trees) };
+  const planes = planPlanes(land, AROUND_BASE.map((p) => land.frame.toMap(p))); // prettier-ignore
+  yield { part: 'things', layers: planTrees(land, wishes.trees, greens, planes) };
   yield { part: 'shapes', name: 'paint', tiles: planPaint(land) };
   yield { part: 'things', layers: [...city.equipment].map(([kind, things]) => ({ name: `roof:${kind}`, tiles: packThings(things, 40) })) }; // prettier-ignore
-  const { layers, parties } = planStreets(land);
+  const { layers, parties } = planStreets(land, planes);
   yield { part: 'things', layers };
   yield { part: 'parties', parties };
 }

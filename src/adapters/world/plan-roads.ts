@@ -100,6 +100,17 @@ const beside = (deck: Road['deck'], i: number, off: number, lift: number): Point
   return [deck[i][0] + nx * off, deck[i][2] + lift, deck[i][1] + ny * off];
 };
 
+/**
+ * Where roads split or join, their measured middle can jump sideways. Nothing real does that, so whatever would run
+ * at an angle to the road there is left out.
+ */
+function swerves(deck: Road['deck'], i: number, j: number, from: readonly number[], to: readonly number[]) {
+  const [a, b] = [deck[Math.max(0, i - 5)], deck[Math.min(deck.length - 1, j + 5)]];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const [px, py] = [to[0] - from[0], to[1] - from[1]];
+  return Math.abs(dx * py - dy * px) > 0.2 * (Math.hypot(dx, dy) * Math.hypot(px, py) || 1);
+}
+
 /** Bridges, barriers and railway tracks, tile by tile. */
 export function planStructures(land: SurveyedLand): ShapeTile[] {
   const solid = new Pieces();
@@ -140,6 +151,7 @@ export function planStructures(land: SurveyedLand): ShapeTile[] {
     for (let i = 0; i + 2 < deck.length; i += 2) {
       const j = i + 2;
       if (!medians[i] || !medians[j] || medians[i] > BARRIER || medians[j] > BARRIER) continue;
+      if (swerves(deck, i, j, deck[i], deck[j])) continue;
       const [nx, ny] = acrossAt(deck, i);
       for (const side of [-1, 1]) solid.quad(beside(deck, i, side * 0.024, 0), beside(deck, j, side * 0.024, 0), beside(deck, i, side * 0.01, 0.1), beside(deck, j, side * 0.01, 0.1), [nx * side * 0.95, 0.3, ny * side * 0.95], CONCRETE);
       solid.quad(beside(deck, i, -0.01, 0.1), beside(deck, j, -0.01, 0.1), beside(deck, i, 0.01, 0.1), beside(deck, j, 0.01, 0.1), UP, CONCRETE);
@@ -190,6 +202,8 @@ export function planPaint(land: SurveyedLand): ShapeTile[] {
         return !isRaised[i] && land.roadAt(x, y) > 0.02;
       });
       if (isOff) continue;
+      const ends = [[from, start], [to, end]].map(([i, off]) => beside(deck, i, off, 0)).map(([x, , y]) => [x, y] as const); // prettier-ignore
+      if (swerves(deck, from, to, ends[0], ends[1])) continue;
       const [a, c] = [spot(from, start), spot(from, start + width)];
       const part = (p: Point, q: Point): Point => [p[0] + (q[0] - p[0]) * share, p[1] + (q[1] - p[1]) * share, p[2] + (q[2] - p[2]) * share];
       lines.quad(a, part(a, spot(to, end)), c, part(c, spot(to, end + width)), UP, paint === 'white' ? WHITE : YELLOW);

@@ -30,7 +30,7 @@ export const BUILDING_FRAGMENT = /* glsl */ `varying vec3 vP,vNn,vW,vF; ${NOISE}
     else if(piece>1.5){ float t=fract(seed*5.7); vec3 tile=style>3.5?mix(vec3(.82,.84,.86),vec3(.6,.68,.72),step(.5,t)):t<.5?vec3(.8,.46,.35):t<.66?vec3(.7,.5,.42):t<.84?vec3(.56,.56,.6):vec3(.86,.83,.78);
       float row=abs(fract(vP.y*64.)-.5); c=tile*L*(1.02-.16*smoothstep(.3,.5,row)*tiny)*(.94+.1*vn(vP.xz*11.)); }
     else if(piece>.5){ float t=fract(seed*3.9); vec3 top=t<.45?vec3(.86,.86,.87):t<.7?vec3(.74,.74,.76):t<.88?vec3(.87,.82,.75):vec3(.66,.69,.72);
-      c=top*L*(.93+.06*vn(vP.xz*1.3+seed*40.)+.08*vn(vP.xz*7.+seed*13.)*fine+.05*(vn(vP.xz*61.)-.5)*tiny); c*=1.-.16*smoothstep(.6,.72,vn(vP.xz*.9+seed*70.))*fine; vec2 seam=abs(fract(vP.xz*(style>3.5?2.1:3.3)+seed*9.)-.5); c*=1.-.07*step(.478,max(seam.x,seam.y))*fine; }
+      c=top*L*(.93+.06*vn(vP.xz*1.3+seed*40.)+.08*vn(vP.xz*7.+seed*13.)*fine+.05*(vn(vP.xz*61.)-.5)*tiny); c*=1.-.04*smoothstep(.45,.85,vn(vP.xz*.6+seed*70.))*fine; vec2 seam=abs(fract(vP.xz*(style>3.5?2.1:3.3)+seed*9.)-.5); c*=1.-.07*step(.478,max(seam.x,seam.y))*fine; }
     else {
       vec2 q=vec2(vW.x,y)/${STOREY.toFixed(4)}; float floorNo=floor(q.y+.001), bay=floor(q.x); vec2 k=fract(q); float own=h21(vec2(bay,floorNo)+seed*91.), lit=step(mix(.5,.64,step(1.5,style)),own)*(.55+.45*fract(own*31.7)), span=vW.z/${STOREY.toFixed(4)};
       vec3 lamp=mix(vec3(1.,.8,.52),vec3(1.,.95,.86),fract(own*7.3)), pane=mix(vec3(.2,.27,.34)*L*1.3,skyAt(abs(R)),.4+.35*pow(1.-max(dot(n,V),0.),3.)); float window=0., cover=.25; vec3 wall=tone;

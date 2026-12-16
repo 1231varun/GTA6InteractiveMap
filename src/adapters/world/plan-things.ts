@@ -1,4 +1,4 @@
-import { AROUND_BASE, FENCE, PARKED } from '../../data/airbase';
+import { FENCE, PARKED } from '../../data/airbase';
 import { FLEET, type VehicleKind } from '../../data/fleet';
 import { CLUB_SITES } from '../../data/landmark-sites';
 import { STATIONS } from '../../data/stations';
@@ -33,8 +33,11 @@ export interface Layer {
 const placed = ({ x, y, h, turn }: Fixture, size: number, color: string | number, extra?: Thing['extra']): Thing => ({ x, h, y, turn, size: [size, size, size], color, extra }); // prettier-ignore
 
 /** Street furniture, parked cars, boats, umbrellas and everyone who's out and about. */
-export function planStreets(land: SurveyedLand): { layers: Layer[]; parties: Party[] } {
-  const life = planStreetLife(land, AROUND_BASE.map((p) => land.frame.toMap(p))); // prettier-ignore
+export function planStreets(
+  land: SurveyedLand,
+  planes: readonly Fixture[],
+): { layers: Layer[]; parties: Party[] } {
+  const life = planStreetLife(land, planes);
   const crowds = planCrowds(land, life.umbrellas, CLUB_SITES.map((c) => land.frame.toMap(c.game))); // prettier-ignore
   const random = createRandom(77);
   const pick = <T>(list: readonly T[]) => list[(random() * list.length) | 0];
@@ -83,10 +86,17 @@ export function planStreets(land: SurveyedLand): { layers: Layer[]; parties: Par
 }
 
 /** Trees of each species, each a little different in size and shade. */
-export function planTrees(land: SurveyedLand, most: number): Layer[] {
+export function planTrees(
+  land: SurveyedLand,
+  most: number,
+  greens: Uint8Array,
+  planes: readonly Fixture[],
+): Layer[] {
+  // prettier-ignore
   const random = createRandom(5);
   const things = new Map<string, Thing[]>();
-  for (const { species, x, y, size } of plantTrees(land, most)) {
+  for (const { species, x, y, size } of plantTrees(land, most, greens)) {
+    if (planes.some((p) => Math.hypot(p.x - x, p.y - y) < 2.2)) continue;
     const shade = Math.round(Math.min(1, 0.76 + random() * 0.24) * 255);
     const tall = size * (0.9 + random() * 0.3);
     const tree: Thing = { x, h: land.heightAt(x, y) - 0.03, y, turn: random() * 6.28, size: [size, tall, size], color: (shade << 16) | (shade << 8) | shade }; // prettier-ignore

@@ -164,9 +164,17 @@ function onBeaches(land: SurveyedLand, random: () => number) {
 }
 
 /** Planes at the gates, facing the terminal. None inside the given area, where no airline flies. */
-function atGates(land: SurveyedLand, closed: readonly Vec2[]) {
+export function planPlanes(land: SurveyedLand, closed: readonly Vec2[] = []): Fixture[] {
   const planes: Fixture[] = [];
   const spacing = new Spacing(4);
+  // Streets and car parks are on the other side of a terminal. A plane needs about 35 m around it.
+  const PARKING = -30;
+  const streets = new Set<string>();
+  const CELL = 1.3;
+  for (const { deck, roadClass } of land.roads)
+    if (roadClass < 2)
+      for (const [x, y] of deck)
+        for (const a of [-2, -1, 0, 1, 2]) for (const b of [-2, -1, 0, 1, 2]) streets.add(`${Math.floor(x / CELL) + a},${Math.floor(y / CELL) + b}`); // prettier-ignore
   const strips = land.runways.flatMap((r) => r.deck.filter((_, i) => i % 20 === 0));
   const isWorth = (x: number, y: number) =>
     land.isPaved(x, y) && strips.some(([ax, ay]) => Math.abs(ax - x) < 40 && Math.abs(ay - y) < 40);
@@ -174,12 +182,19 @@ function atGates(land: SurveyedLand, closed: readonly Vec2[]) {
     const clear = [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].every(([a, b]) => land.buildingAt(x + a, y + b) > 0.35); // prettier-ignore
     // Only big buildings have gates.
     const isTerminal = land.buildingAt(x + ix * 3.3, y + iy * 3.3) < -0.8;
-    if (clear && isTerminal && !contains(closed, x, y) && spacing.take(x, y)) planes.push({ x, y, h: land.heightAt(x, y) + 0.06, turn: facing(ix, iy) }); // prettier-ignore
+    const isLandside =
+      land.edgeAt(x, y, SURFACE.path) > PARKING ||
+      streets.has(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`);
+    if (clear && isTerminal && !isLandside && !contains(closed, x, y) && spacing.take(x, y)) planes.push({ x, y, h: land.heightAt(x, y) + 0.06, turn: facing(ix, iy) }); // prettier-ignore
   });
   return planes;
 }
 
-export function planStreetLife(land: SurveyedLand, closed: readonly Vec2[] = []): StreetLife {
+export function planStreetLife(
+  land: SurveyedLand,
+  planes: readonly Fixture[] = planPlanes(land),
+): StreetLife {
+  // prettier-ignore
   const random = createRandom(4242);
   const { lamps, parked } = alongStreets(land, random);
   return {
@@ -187,6 +202,6 @@ export function planStreetLife(land: SurveyedLand, closed: readonly Vec2[] = [])
     parked: [...parked, ...inCarParks(land, random)],
     moored: atPiers(land, random),
     umbrellas: onBeaches(land, random),
-    planes: atGates(land, closed),
+    planes: [...planes],
   };
 }

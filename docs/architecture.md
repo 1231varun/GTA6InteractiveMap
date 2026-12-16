@@ -53,8 +53,10 @@ Everything between the towns is generated, the same way on every visit:
 
 `main.ts` picks one of two worlds, and both are drawn through the same `MapScene`:
 
-- **Measured** (`measured-scene.ts`): the state's real shape, read from `public/survey/`. This is what everyone normally sees. `survey-files.ts` fetches it, a worker prepares it (see below), `SurveyedLand` answers questions about it (how high, how far from a road), and `surveyed-world.ts` puts the pins, buildings and street life on it. The guide pages use the same world, through `tools/guide-world.ts`. See [Data sources](data-sources.md#the-measured-land).
+- **Measured** (`measured-scene.ts`): the state's real shape, read from `public/survey/`. This is what everyone normally sees. `survey-files.ts` fetches it, a worker prepares it (see below), `SurveyedLand` answers questions about it (how high, how far from a road), and `measured-guide.ts` puts the pins and doors on it. The guide pages use the same world, through `tools/guide-world.ts`. See [Data sources](data-sources.md#the-measured-land).
 - **Drawn** (`drawn-scene.ts`): the invented landscape. It needs nothing but the code, so it steps in when the survey can't be loaded, for example when `dist/index.html` is opened as a file.
+
+The survey marks all built-up ground the same, whether it's a lawn or a square, and all water the same, whether it's sea or a pond. `src/domain/greens.ts` works out the difference: lawn wherever buildings stand apart, paving between towers and around airport terminals, and darker, still water for ponds, rivers and canals. These are guesses from the layout, not measurements.
 
 ## Reading without leaving the map
 

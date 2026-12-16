@@ -14,7 +14,7 @@ export interface Tree {
 const PINE_LINE = 330;
 
 /** Trees for the measured land: thick in the woods, loose on open ground, in rows along streets. */
-export function plantTrees(land: SurveyedLand, most: number): Tree[] {
+export function plantTrees(land: SurveyedLand, most: number, greens?: Uint8Array): Tree[] {
   const random = createRandom(1977);
   const { cover } = land.survey.info;
   const cell = cover.cell * land.scale;
@@ -35,7 +35,9 @@ export function plantTrees(land: SurveyedLand, most: number): Tree[] {
       if (forest + park + grass + field + urban + sand < 0.1) continue;
       const [cx, cy] = [x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell];
       const grove = noise(cx * 0.05 + 11, cy * 0.05) * 0.7 + noise(cx * 0.17, cy * 0.17 + 4) * 0.3;
-      const wanted = forest * 1.5 + park * 0.3 + grass * (grove > 0.56 ? 0.75 : 0.1) + field * 0.03 + urban * 0.13 + sand * 0.05; // prettier-ignore
+      // Town lawns and verges have their own clumps of trees.
+      const lawn = greens ? Math.min(1, greens[j * cover.width + i] / 200) : 0;
+      const wanted = forest * 1.5 + park * 0.3 + grass * (grove > 0.56 ? 0.75 : 0.1) + field * 0.03 + urban * (0.1 + lawn * (grove > 0.52 ? 0.62 : 0.12)) + sand * 0.05; // prettier-ignore
       // Little grows on the bare stone of the high ground.
       const stone = forest < 0.4 && land.heightAt(cx, cy) > 7.5 ? 0.35 : 1;
       for (let k = Math.floor(wanted * stone + random()); k > 0; k--) {
