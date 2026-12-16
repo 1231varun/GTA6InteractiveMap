@@ -66,5 +66,7 @@ jobs:
           fi
           grep -o '<loc>[^<]*' sitemap.xml | cut -c6- |
             jq -Rn --arg key "$KEY" --arg site "$SITE" \
-              '{host: "1231varun.github.io", key: $key, keyLocation: ($site + $key + ".txt"), urlList: [inputs]}' |
-            curl -sS --fail-with-body -H 'Content-Type: application/json; charset=utf-8' --data @- https://api.indexnow.org/indexnow
+              '{host: "1231varun.github.io", key: $key, keyLocation: ($site + $key + ".txt"), urlList: [inputs]}' > notice.json
+          # A new key takes a few minutes to be verified, so a refusal is worth another try.
+          curl -sS --fail-with-body --retry 6 --retry-delay 90 --retry-all-errors \
+            -H 'Content-Type: application/json; charset=utf-8' --data @notice.json https://api.indexnow.org/indexnow
