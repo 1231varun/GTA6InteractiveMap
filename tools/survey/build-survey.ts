@@ -15,17 +15,22 @@ import type { Vec2 } from '../../src/domain/geometry';
 import { COVER, COVER_LAYERS, SURFACE_LAYERS, TILE, packLayers, writeBuildings, writeLines, type SurveyBuilding, type SurveyInfo, type SurveyLine } from '../../src/domain/survey-format'; // prettier-ignore
 import type { DetailReply, DetailSetup } from './detail';
 import { GROUP } from './patches';
-import { KIND } from './kinds';
+import { solveHills, splitWater } from './hills';
+import { KIND, LEVEL_LIGHT, type Kind } from './kinds';
 import { Picture, readKinds } from './picture';
-import { bridgeGaps, closeGaps, distanceTo, eachPatch, joinStraight, maskFrom, shareAround, simplify, soften, steady, thin, traceNetwork, type Mask } from './raster'; // prettier-ignore
+import { readSign, type Sign } from './signs';
+import { STROKE, strokeOf } from './strokes';
+import { bridgeGaps, closeGaps, distanceTo, eachPatch, joinStraight, maskFrom, shareAround, simplify, steady, thin, traceNetwork, type Mask } from './raster'; // prettier-ignore
 import type { Part } from './roofs';
 
 const [coarseFolder, fineFolder, markerFolder] = process.argv.slice(2);
 /** Only reads the buildings again, and leaves the rest of the current survey as it is. */
 const onlyBuildings = process.argv.includes('--buildings');
+/** The same for the hills. */
+const onlyHills = process.argv.includes('--hills');
 /** Built beside the current survey, which keeps working until this one is complete. */
 const FINAL = 'survey';
-const OUT = onlyBuildings ? FINAL : 'survey-next';
+const OUT = onlyBuildings || onlyHills ? FINAL : 'survey-next';
 const CELL = 1.5;
 /** The whole picture is 64 tiles wide. The state sits in this part of it. */
 const FIRST = [12, 8];
@@ -69,20 +74,32 @@ eachPatch(maskOf(KIND.unknown), WIDTH, (cells) => {
   for (const i of cells) kind[i] = becomes;
 });
 
-// Helipads and signs are drawn in the highways' cream, but they're tiny.
-/** Helipads are drawn as small rings on the roofs of tall buildings. */
-const helipads: [number, number][] = [];
+// Helipads, police shields and hospital crosses are drawn in the highways' cream, but they're tiny.
+const signs: Record<Sign, [number, number][]> = { helipad: [], police: [], hospital: [] };
+const finePicture = new Picture(fineFolder);
 eachPatch(maskOf(KIND.highway), WIDTH, (cells) => {
   if (cells.length > 900) return;
-  const xs = cells.map((i) => i % WIDTH);
-  const ys = cells.map((i) => Math.floor(i / WIDTH));
-  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
-  const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
-  const isRound = Math.abs(x1 - x0 - (y1 - y0)) < 4 && x1 - x0 > 6 && x1 - x0 < 18;
-  if (isRound) helipads.push(toGame((x0 + x1) / 2, (y0 + y1) / 2).map(Math.round) as [number, number]);
+  let [x0, x1, y0, y1] = [Infinity, 0, Infinity, 0];
+  for (const i of cells) {
+    const [x, y] = [i % WIDTH, Math.floor(i / WIDTH)];
+    [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+  }
+  const [x, y] = [(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2];
+  const reach = 24;
+  const [left, top] = [(FIRST[0] * TILE + x) * 2 - reach, (FIRST[1] * TILE + y) * 2 - reach].map(Math.round);
+  const around = finePicture.window(left, top, reach * 2, reach * 2);
+  const isCream = (dx: number, dy: number) => {
+    const o = ((dy + reach) * reach * 2 + dx + reach) * 3;
+    return around[o + 2] - around[o] >= 24 && around[o] + around[o + 1] + around[o + 2] > 570;
+  };
+  const sign = readSign(isCream, (x1 - x0 + 1) * 2, (y1 - y0 + 1) * 2);
+  if (sign) signs[sign].push(toGame(x, y).map(Math.round) as [number, number]);
   const beside = kind[cells[0] - 1];
   for (const i of cells) kind[i] = beside === KIND.highway ? KIND.paved : beside;
 });
+// The app keeps its own checked list of these, in src/data/stations.ts.
+for (const name of ['police', 'hospital'] as const)
+  say(`${name}: ${signs[name].map((p) => p.join(',')).join('  ')}`);
 
 /* ── Railways ── */
 
@@ -149,9 +166,7 @@ eachPatch(shoreMask, WIDTH, (cells) => {
 });
 say('bridges and piers set apart');
 
-/* ── Surface pictures ── */
-
-if (!onlyBuildings) rmSync(OUT, { recursive: true, force: true });
+if (OUT !== FINAL) rmSync(OUT, { recursive: true, force: true });
 const save = (name: string, bytes: Uint8Array) => {
   mkdirSync(join(OUT, name, '..'), { recursive: true });
   const packed = deflateSync(bytes, { level: 9 });
@@ -159,6 +174,210 @@ const save = (name: string, bytes: Uint8Array) => {
   return packed.length;
 };
 
+/* ── Hills, from the shading on the picture and the heights recorded with each marker ── */
+
+const RELIEF = 24;
+const perRelief = RELIEF / CELL;
+const [reliefWidth, reliefHeight] = [WIDTH / perRelief, HEIGHT / perRelief];
+/** Markers that hang in the air, or stand on something tall. */
+const OFF_GROUND = /knife|bridge|stunt|base_jumps|train|chargers|overpass|landmarks|fishing|underwater|curiosities|racing_venue|billboards/; // prettier-ignore
+const spots: { x: number; y: number; z: number; isGrounded: boolean }[] = [];
+type MarkerFile = { key?: string; markers?: { x?: number; y?: number; z?: number }[] }[];
+for (const file of readdirSync(markerFolder))
+  for (const { key = '', markers = [] } of JSON.parse(readFileSync(join(markerFolder, file), 'utf8')) as MarkerFile) // prettier-ignore
+    for (const { x, y, z } of markers)
+      if (x !== undefined && y !== undefined && z !== undefined)
+        spots.push({ x: (x - CORNER[0]) / CELL, y: (CORNER[1] - y) / CELL, z, isGrounded: !OFF_GROUND.test(key) }); // prettier-ignore
+
+/** Summits whose height is known: Mount Kalaga and Stone Hills, from the GTA Wiki. */
+for (const [x, y, z] of [[-3430, 6371, 403.2], [-4515, 6258, 299.7]]) spots.push({ x: (x - CORNER[0]) / CELL, y: (CORNER[1] - y) / CELL, z, isGrounded: true }); // prettier-ignore
+
+const shade = new Float32Array(reliefWidth * reliefHeight);
+const isWet: Mask = new Uint8Array(shade.length);
+for (let j = 0; j < reliefHeight; j++)
+  for (let i = 0; i < reliefWidth; i++) {
+    let [tone, seen, wet] = [0, 0, 0];
+    for (let b = 0; b < perRelief; b++)
+      for (let a = 0; a < perRelief; a++) {
+        const o = (j * perRelief + b) * WIDTH + i * perRelief + a;
+        const level = LEVEL_LIGHT[kind[o] as Kind];
+        if (!shoreMask[o]) wet++;
+        else if (level) {
+          const off = (rgb[o * 3] + rgb[o * 3 + 1] + rgb[o * 3 + 2]) / level - 1;
+          // Nothing on a hillside is drawn this much darker. It's a roof or a wall in its own colours.
+          if (Math.abs(off) > 0.15) continue;
+          tone += off;
+          seen++;
+        }
+      }
+    const o = j * reliefWidth + i;
+    shade[o] = seen > perRelief ** 2 * 0.15 ? tone / seen : NaN;
+    isWet[o] = wet > perRelief ** 2 / 2 ? 1 : 0;
+  }
+/** Only water that's wide all the way is the sea, so a river doesn't carry sea level up into the hills. */
+const sea = splitWater(isWet, reliefWidth, (water) => {
+  const inside = distanceTo(water, reliefWidth, 0);
+  const toWide = distanceTo(
+    maskFrom(water.length, (i) => inside[i] > 60 / RELIEF),
+    reliefWidth,
+    1,
+  );
+  return maskFrom(water.length, (i) => water[i] === 1 && toWide[i] <= 90 / RELIEF);
+});
+/** Several markers high up on one tower look like a hill. But where the map shows level ground, there's no hill. */
+function isOnTower({ x, y, z }: { x: number; y: number; z: number }) {
+  const [ci, cj] = [Math.floor(x / perRelief), Math.floor(y / perRelief)];
+  let [shaded, seen] = [0, 0];
+  for (let j = cj - 6; j <= cj + 6; j++)
+    for (let i = ci - 6; i <= ci + 6; i++) {
+      const tone = shade[j * reliefWidth + i];
+      if (tone === undefined || Number.isNaN(tone)) continue;
+      shaded += Math.abs(tone);
+      seen++;
+    }
+  if (seen < 12) return false;
+  const near = spots.filter((o) => o.isGrounded && Math.hypot(o.x - x, o.y - y) < 300).map((o) => o.z).sort((a, b) => a - b); // prettier-ignore
+  // The stronger the shading, the higher the land can climb.
+  return z > near[Math.floor(near.length * 0.3)] + 7 + (shaded / seen) * 2600;
+}
+const hills = solveHills({
+  width: reliefWidth,
+  cell: RELIEF,
+  shade,
+  sea,
+  pond: maskFrom(sea.length, (i) => isWet[i] === 1 && !sea[i]),
+  spots: spots
+    .filter((spot) => {
+      const { x, y, z, isGrounded } = spot;
+      const k = kind[Math.floor(y) * WIDTH + Math.floor(x)];
+      return isGrounded && z > -2 && k !== undefined && k !== KIND.low && k !== KIND.tall && !isOnTower(spot);
+    })
+    .map(({ x, y, z }) => ({ x: x / perRelief, y: y / perRelief, z })),
+});
+// Zero is kept for the sea, which is how the app tells it from low land.
+const reliefSteps = Uint16Array.from(hills, (z, i) => (sea[i] ? 0 : Math.max(1, Math.round(z * 10))));
+const reliefBytes = new Uint8Array(reliefSteps.buffer);
+say(`hills: highest ${hills.reduce((top, z) => Math.max(top, z), 0).toFixed(0)} m`);
+if (onlyHills) {
+  save('relief.bin', reliefBytes);
+  process.exit();
+}
+
+/* ── Roads, railways and runways as lines ── */
+
+function linesOf(mask: Mask, shortest: number) {
+  const inside = distanceTo(mask, HALF, 0);
+  return traceNetwork(thin(mask, HALF), HALF, shortest).map((line) => {
+    const widths = line.points
+      .map(([x, y]) => inside[y * HALF + x] * 2 * CELL * 2 - CELL * 2)
+      .sort((a, b) => a - b);
+    return { ...line, width: Math.max(CELL * 2, widths[widths.length >> 1]), group: 0 };
+  });
+}
+const lengthOf = (points: readonly Vec2[]) => points.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) : 0), 0); // prettier-ignore
+
+const highwayHalf = halve(maskOf(KIND.highway), WIDTH);
+/** Both carriageways and the strip between them, as one. */
+const wholeHighway = closeGaps(highwayHalf, HALF, 3);
+const insideHighway = distanceTo(wholeHighway, HALF, 0);
+const streets = halve(maskOf(KIND.road), WIDTH).map((v, i) => (v && !highwayHalf[i] ? 1 : 0));
+const isLoopback = ({ points, from, to }: { points: Vec2[]; from: number; to: number }) =>
+  from === to && points.length < 40;
+const roadLines = joinStraight(
+  [
+    ...linesOf(wholeHighway, 25),
+    ...bridgeGaps(linesOf(streets, 12), 34).map((line) => ({ ...line, group: line.width >= 11 ? 1 : 2 })),
+  ].filter((line) => !isLoopback(line)),
+);
+const kindAt = (x: number, y: number) => kind[Math.floor(y) * WIDTH + Math.floor(x)];
+const isHighwayAt = (x: number, y: number) =>
+  kindAt(x, y) === KIND.highway || insideHighway[(y >> 1) * HALF + (x >> 1)] > 2;
+const isStreetAt = (x: number, y: number) => {
+  const k = kindAt(x, y);
+  return k === KIND.road || k === KIND.highway || k === KIND.track;
+};
+/** Half the width of the strip between two carriageways, or 0 where there's only one. */
+function gapsOf(points: readonly Vec2[], half: readonly number[]): number[] {
+  const seen = points.map(([x, y], i) => {
+    if (half[i] < 6.5) return 0;
+    const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [nx, ny] = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+    const out = (side: number) => {
+      let far = 0;
+      while (far < half[i] && kindAt(x + nx * far * side, y + ny * far * side) !== KIND.highway) far += 0.25;
+      return far;
+    };
+    return Math.max(0.5, (out(1) + out(-1)) / 2);
+  });
+  return seen.map((_, i) => {
+    const near = seen.slice(Math.max(0, i - 8), i + 9).sort((a, b) => a - b);
+    return near[near.length >> 1];
+  });
+}
+
+const strokes: number[] = [];
+/** Corners that matter, and a spot at least every so often to carry the changing width. */
+function finish(
+  line: SurveyLine['kind'],
+  points: readonly Vec2[],
+  half: readonly number[],
+  gaps: readonly number[],
+): SurveyLine {
+  // prettier-ignore
+  const order = new Map(points.map((p, i) => [p, i]));
+  const kept: number[] = [];
+  for (let from = 0; from < points.length - 1; from += 30) kept.push(...simplify(points.slice(from, from + 31), 0.07).map((p) => order.get(p)!).slice(from ? 1 : 0)); // prettier-ignore
+  return {
+    kind: line,
+    width: half.reduce((sum, h) => sum + h, 0) / half.length * 2 * CELL,
+    points: kept.map((i) => toGame(...points[i]) as [number, number]),
+    halves: kept.map((i) => half[i] * CELL),
+    gaps: kept.map((i) => gaps[i] * CELL),
+  }; // prettier-ignore
+}
+const lines: SurveyLine[] = [];
+for (const { points, width, group } of roadLines) {
+  if (lengthOf(points) * CELL * 2 < 40) continue;
+  const rough = points.map(([x, y]): Vec2 => [x * 2 + 1, y * 2 + 1]);
+  const stroke = strokeOf(rough, group ? isStreetAt : isHighwayAt, width / CELL);
+  const { points: p, half } = stroke;
+  for (let i = 1; i < p.length; i++)
+    strokes.push(...p[i - 1], half[i - 1], ...p[i], half[i], group ? STROKE.street : STROKE.highway);
+  lines.push(finish((['highway', 'main', 'lane'] as const)[group], p, half, group ? half.map(() => 0) : gapsOf(p, half))); // prettier-ignore
+}
+// Footpaths and trails aren't lines of their own in the app, but their edges deserve the same care.
+for (const { points, width } of joinStraight(linesOf(halve(maskOf(KIND.path), WIDTH), 10))) {
+  if (width > 9 || points.length < 8) continue;
+  const isPathAt = (x: number, y: number) => kindAt(x, y) === KIND.path;
+  const { points: p, half } = strokeOf(points.map(([x, y]): Vec2 => [x * 2 + 1, y * 2 + 1]), isPathAt, width / CELL); // prettier-ignore
+  for (let i = 1; i < p.length; i++) strokes.push(...p[i - 1], half[i - 1], ...p[i], half[i], STROKE.path);
+}
+/** Tracks and runways are long and gentle, so evening them out is enough. */
+const plain = (
+  name: SurveyLine['kind'],
+  found: ReturnType<typeof linesOf>,
+  straight: number,
+  shortest: number,
+) =>
+  joinStraight(found, straight).forEach(({ points, width }) => {
+    const even = steady(points, 24).map(([x, y]): Vec2 => [x * 2 + 1, y * 2 + 1]);
+    if (lengthOf(even) * CELL < shortest || (name === 'runway' && width < 24)) return;
+    lines.push(finish(name, even, even.map(() => width / 2 / CELL), even.map(() => 0))); // prettier-ignore
+  });
+plain('rail', linesOf(half((k) => k === KIND.rail), 20), 0.85, 250); // prettier-ignore
+plain('runway', linesOf(closeGaps(half((k) => k === KIND.track), HALF, 2), 20), 0.97, 600); // prettier-ignore
+for (const k of ['highway', 'main', 'lane', 'rail', 'runway'] as const) {
+  const some = lines.filter((l) => l.kind === k);
+  say(`${k}: ${some.length} lines, ${(some.reduce((s, l) => s + lengthOf(l.points), 0) / 1000).toFixed(0)} km`); // prettier-ignore
+}
+
+/* ── Surface pictures ── */
+
+save('lines.bin', writeLines(lines, CORNER));
+save('relief.bin', reliefBytes);
+const strokeBytes = new SharedArrayBuffer(strokes.length * 4);
+new Float32Array(strokeBytes).set(strokes);
 const surface = shared(onlyBuildings ? 8 : WIDTH * HEIGHT * SURFACE_LAYERS);
 const closeTiles: string[] = [];
 let closeBytes = 0;
@@ -194,6 +413,7 @@ async function finePass() {
     kind: kind.buffer,
     deck: deck.buffer as unknown as SharedArrayBuffer,
     surface: surface.buffer,
+    strokes: strokeBytes,
   };
   let next = 0;
   const run = () =>
@@ -309,149 +529,24 @@ for (let y = 0; y < coverHeight; y++)
   }
 say(`cover: ${(save('cover.bin', packLayers(cover, COVER_LAYERS, coverWidth)) / 1e3).toFixed(0)} kB`);
 
-/* ── Hills, from the heights recorded with each marker ── */
-
-const RELIEF = 48;
-const [reliefWidth, reliefHeight] = [(WIDTH * CELL) / RELIEF, (HEIGHT * CELL) / RELIEF];
-const spots: { x: number; y: number; z: number }[] = [];
-const collect = (value: unknown): void => {
-  if (Array.isArray(value)) return value.forEach(collect);
-  if (!value || typeof value !== 'object') return;
-  const { x, y, z } = value as Record<string, unknown>;
-  if (typeof x === 'number' && typeof y === 'number' && typeof z === 'number') spots.push({ x: (x - CORNER[0]) / CELL, y: (CORNER[1] - y) / CELL, z }); // prettier-ignore
-  Object.values(value).forEach(collect);
-};
-for (const file of readdirSync(markerFolder))
-  collect(JSON.parse(readFileSync(join(markerFolder, file), 'utf8')));
-const onLand = spots.filter(({ x, y, z }) => x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT && z > -1 && shoreMask[Math.floor(y) * WIDTH + Math.floor(x)]); // prettier-ignore
-const grounded = onLand.filter((spot) => {
-  // Anything well above its neighbours is on a roof, a crane or a tower.
-  const near = onLand.filter((o) => Math.hypot(o.x - spot.x, o.y - spot.y) < 220).map((o) => o.z).sort((a, b) => a - b); // prettier-ignore
-  const isTown = cover[(Math.floor(spot.y / PATCH) * coverWidth + Math.floor(spot.x / PATCH)) * COVER_LAYERS + COVER.urban] > 60; // prettier-ignore
-  return spot.z <= near[Math.floor(near.length * 0.3)] + (isTown ? 4 : 22);
-});
-const surfaceSpots = grounded.filter((spot) => {
-  let [sum, weight] = [0, 0];
-  for (const o of grounded) {
-    const far = Math.hypot(o.x - spot.x, o.y - spot.y);
-    if (far < 8 || far > 260) continue;
-    sum += o.z / far;
-    weight += 1 / far;
-  }
-  return !weight || spot.z > sum / weight - 14;
-});
-const relief = new Float32Array(reliefWidth * reliefHeight);
-const [pull, aim] = [new Float32Array(relief.length), new Float32Array(relief.length)];
-const isSea = new Uint8Array(relief.length);
-const perRelief = RELIEF / CELL;
-for (let j = 0; j < reliefHeight; j++)
-  for (let i = 0; i < reliefWidth; i++) {
-    let land = 0;
-    for (let b = 4; b < perRelief; b += 8) for (let a = 4; a < perRelief; a += 8) land += shoreMask[(j * perRelief + b) * WIDTH + i * perRelief + a]; // prettier-ignore
-    isSea[j * reliefWidth + i] = land < 5 ? 1 : 0;
-  }
-for (const { x, y, z } of surfaceSpots) {
-  const i = Math.floor(y / perRelief) * reliefWidth + Math.floor(x / perRelief);
-  aim[i] = (aim[i] * pull[i] + z) / (pull[i] + 1);
-  pull[i]++;
-}
-for (let round = 0; round < 4000; round++)
-  for (let j = 1; j < reliefHeight - 1; j++)
-    for (let i = 1 + ((j + round) % 2); i < reliefWidth - 1; i += 2) {
-      const o = j * reliefWidth + i;
-      if (isSea[o]) continue;
-      const average = (relief[o - 1] + relief[o + 1] + relief[o - reliefWidth] + relief[o + reliefWidth]) / 4;
-      const weight = Math.min(0.75, pull[o] * 0.5);
-      const next = average * (1 - weight) + aim[o] * weight;
-      relief[o] += (next - relief[o]) * (weight ? 1 : 1.7);
-    }
-const smoothRelief = soften(relief, reliefWidth, 2);
-const reliefBytes = new Uint8Array(
-  Uint16Array.from(smoothRelief, (z) => Math.max(0, Math.round(z * 10))).buffer,
-);
-save('relief.bin', reliefBytes);
-say(
-  `hills: ${grounded.length} of ${spots.length} heights used, highest ${smoothRelief.reduce((top, z) => Math.max(top, z), 0).toFixed(0)} m`,
-);
-
-/* ── Roads, railways and runways as lines ── */
-
-function linesOf(mask: Mask, shortest: number) {
-  const inside = distanceTo(mask, HALF, 0);
-  return traceNetwork(thin(mask, HALF), HALF, shortest).map((line) => {
-    const widths = line.points
-      .map(([x, y]) => inside[y * HALF + x] * 2 * CELL * 2 - CELL * 2)
-      .sort((a, b) => a - b);
-    return { ...line, width: Math.max(CELL * 2, widths[widths.length >> 1]), group: 0 };
-  });
-}
-const finish = <T extends { points: Vec2[] }>(line: T) =>
-  simplify(steady(line.points, 8), 0.35).map(
-    ([x, y]): [number, number] => [...toGame(x + 0.5, y + 0.5, CELL * 2)] as [number, number],
-  );
-const lengthOf = (points: readonly Vec2[]) => points.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) : 0), 0); // prettier-ignore
-
-const highwayHalf = halve(maskOf(KIND.highway), WIDTH);
-const streets = halve(maskOf(KIND.road), WIDTH).map((v, i) => (v && !highwayHalf[i] ? 1 : 0));
-const isLoopback = ({ points, from, to }: { points: Vec2[]; from: number; to: number }) =>
-  from === to && points.length < 40;
-const roadLines = [
-  // Carriageways a few metres apart become one highway.
-  ...linesOf(closeGaps(highwayHalf, HALF, 3), 25),
-  ...bridgeGaps(linesOf(streets, 12), 34).map((line) => ({ ...line, group: line.width >= 11 ? 1 : 2 })),
-].filter((line) => !isLoopback(line));
-const lines: SurveyLine[] = joinStraight(roadLines)
-  .map((line): SurveyLine => ({
-    kind: (['highway', 'main', 'lane'] as const)[line.group],
-    width: line.width,
-    points: finish(line),
-  })) // prettier-ignore
-  .filter((line) => lengthOf(line.points) > 40);
-const railHalf: Mask = half((k) => k === KIND.rail);
-lines.push(
-  ...joinStraight(linesOf(railHalf, 20), 0.85)
-    .map((line): SurveyLine => ({ kind: 'rail', width: line.width, points: finish(line) }))
-    .filter((line) => lengthOf(line.points) > 250),
-  ...joinStraight(
-    linesOf(
-      closeGaps(
-        half((k) => k === KIND.track),
-        HALF,
-        2,
-      ),
-      20,
-    ),
-    0.97,
-  )
-    .map((line): SurveyLine => ({ kind: 'runway', width: line.width, points: finish(line) }))
-    .filter((line) => line.width > 24 && lengthOf(line.points) > 600),
-);
-save('lines.bin', writeLines(lines, CORNER));
-for (const k of ['highway', 'main', 'lane', 'rail', 'runway'] as const) {
-  const some = lines.filter((l) => l.kind === k);
-  say(
-    `${k}: ${some.length} lines, ${(some.reduce((s, l) => s + lengthOf(l.points), 0) / 1000).toFixed(0)} km`,
-  );
-}
-
 /* ── Buildings ── */
 
 /** Markers on roofs record how high the roof is. */
 const roofs = spots.flatMap(({ x, y, z }): [number, number, number][] => {
   if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return [];
   const k = kind[Math.floor(y) * WIDTH + Math.floor(x)];
-  const ground = smoothRelief[Math.floor(y / perRelief) * reliefWidth + Math.floor(x / perRelief)];
+  const ground = hills[Math.floor(y / perRelief) * reliefWidth + Math.floor(x / perRelief)];
   if ((k !== KIND.low && k !== KIND.tall) || z - ground < 7 || z - ground > 260) return [];
   return [[...toGame(x, y).map(Math.round), Math.round(z - ground)] as [number, number, number]];
 });
-say(`${helipads.length} helipads, ${roofs.length} roofs with a known height`);
+say(`${signs.helipad.length} helipads, ${roofs.length} roofs with a known height`);
 const info: SurveyInfo = {
   corner: CORNER,
   base: { cell: CELL * 4, width: WIDTH >> 2, height: HEIGHT >> 2 },
   cover: { cell: CELL * PATCH, width: coverWidth, height: coverHeight },
   relief: { cell: RELIEF, width: reliefWidth, height: reliefHeight, step: 0.1 },
   levels,
-  helipads,
+  helipads: signs.helipad,
   roofs,
 };
 writeFileSync(join(OUT, 'survey.json'), JSON.stringify(info));

@@ -8,6 +8,7 @@ import type { SurveyedLand } from '../../domain/surveyed-land';
 import type { Instance } from './chunked-instances';
 import { createInteriors } from './city';
 import { createGround } from './ground';
+import { createLandmarks } from './landmarks';
 import type { MapScene } from './map-scene';
 import type { Materials } from './materials';
 import { createMovers } from './movers';
@@ -37,7 +38,7 @@ export function createMeasuredScene(
   onChange: () => void,
 ): MapScene {
   const surface = createSurveyGround(land, source, uniforms, header, onChange);
-  const ground = createGround(land, quality.terrainStep, surface.scenic);
+  const ground = createGround(land.ground, surface.scenic);
   const city = createSurveyCity(land, buildings, helipads, uniforms, header, materials, quality.detailRange);
   const interiors = createInteriors(land, sites, materials);
   const movers = createMovers(
@@ -46,7 +47,10 @@ export function createMeasuredScene(
     materials,
     glowMaterial(uniforms, header),
   );
+  const roadworks = createRoadworks(land, uniforms, header);
   const props = createStreetProps(land, materials, uniforms, header, quality.detailRange);
+
+  const landmarks = createLandmarks(land, buildings, materials, uniforms, header);
 
   const random = createRandom(5);
   const planted: Record<Species, Instance[]> = { palm: [], pine: [], broadleaf: [] };
@@ -64,15 +68,18 @@ export function createMeasuredScene(
       ground.group,
       city.group,
       interiors.group,
-      createRoadworks(land, uniforms, header),
+      roadworks.group,
       movers.group,
       props.group,
+      landmarks.group,
     ],
     trees: trees.group,
     setStyle: (isScenic) => ground.use(isScenic ? surface.scenic : surface.streets),
     update({ renderer, camera, at, pixel, isScenic, hasShadows, seconds }) {
       surface.update(renderer, at, pixel);
       city.update(camera.position, hasShadows);
+      roadworks.update(camera.position);
+      landmarks.update(seconds, hasShadows);
       interiors.update(camera.position, quality.detailRange, hasShadows);
       movers.group.visible = props.group.visible = isScenic;
       if (isScenic) props.update(camera.position);

@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TileArchive, readFrom } from '../pmtiles';
-import { readArchiveNotes } from '../vite-local-map';
+import { TileArchive, readFrom } from './pmtiles';
+import { readArchiveNotes } from './archive-notes';
 
 const [id, levelText, folder] = process.argv.slice(2);
 const level = Number(levelText);

@@ -1,11 +1,13 @@
 import { CATEGORIES, GROUPS, SOURCES } from '../../data/catalogue';
 import { CREDITS, GUIDE_SOURCES } from '../../data/credits';
+import { kindGuide } from '../../data/details';
 import { GUIDE_TOPICS, REGION_PAGES, type GuideTopic } from '../../data/guide-topics';
 import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
+import { sourceLinks } from '../../data/sites';
 import { offsetBetween, roughDistance } from '../../domain/compass';
 import type { Vec2 } from '../../domain/geometry';
-import { IMPORT_SOURCE, type Category, type Pin } from '../../domain/pins';
+import { IMPORT_SOURCE, hasDirections, type Category, type Pin, type Video } from '../../domain/pins';
 import type { Place, Places, Region } from '../../domain/places';
 import { esc } from '../ui/dom';
 import { drawMap } from './page-map';
@@ -34,6 +36,14 @@ const MARKER = '<svg aria-hidden="true"><use href="#marker"/></svg>';
 /** Opens the map with only this page's locations in view. */
 const pageButton = (slug: string, text: string) =>
   `<p><a class="to-map main" href="${UP}#show=${slug}">${MARKER}${esc(text)}</a></p>`;
+const sourceList = (sources: readonly string[]) =>
+  sourceLinks(sources).map(({ name, url }) => `<a href="${esc(url)}" rel="noreferrer">${esc(name)}</a>`).join(', '); // prettier-ignore
+const videoList = (videos: readonly Video[] = []) =>
+  videos.length
+    ? `<ul class="videos" aria-label="Videos">${videos.map((v) => `<li>▶ <a href="https://www.youtube.com/watch?v=${esc(v.id)}${v.start ? `&amp;t=${v.start}s` : ''}" rel="noreferrer">${esc(v.title)}</a> <span>${esc(v.channel)}</span></li>`).join('')}</ul>`
+    : '';
+const tipList = (tips: readonly string[] = []) =>
+  tips.length ? `<ul class="tips">${tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
 const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 /** Cuts at a word, so a description never ends halfway through one. */
@@ -76,16 +86,39 @@ export function buildGuidePages(
     const place = places[pin.place];
     const where = pin.underwater && pin.game && place?.g ? whereabouts(pin.game, place) : placeName(pin);
     const facts = [where, pin.chapter && `from Chapter ${pin.chapter}`].filter(Boolean).join(', ');
-    const sources = pin.sources.map((k) => `<a href="${esc(SOURCES[k][1])}">${esc(SOURCES[k][0])}</a>`);
+
     const table = partsTable(pin);
     return `<article id="${esc(pin.id)}"${table ? ' class="full"' : ''}><div class="head"><div><h3>${esc(pin.name)}</h3><p class="soft">${esc(facts)}</p></div>${pinButton(pin)}</div>
-<p>${esc(pin.description)}</p>
+${pin.description ? `<p>${esc(pin.description)}</p>` : ''}
 ${pin.steps.length ? `<ol>${pin.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
 ${pin.code ? `<p class="box code">Code: <b>${esc(pin.code)}</b></p>` : ''}
+${pin.reward ? `<p class="box"><strong>What you get:</strong> ${esc(pin.reward)}</p>` : ''}
 ${pin.need ? `<p class="box"><strong>Before you go:</strong> ${esc(pin.need)}</p>` : ''}
+${tipList(pin.tips)}
 ${pin.clash ? `<p class="box"><strong>Guides disagree:</strong> ${esc(pin.clash)}</p>` : ''}
-${table}
-<p class="links">Sources: ${sources.join(', ')}</p></article>`;
+${(pin.extras ?? []).map((e) => `<h3>${esc(e.title)}</h3><p>${esc(e.description)}</p><ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`).join('')}
+${table}${videoList(pin.videos)}
+<p class="links">Sources: ${sourceList(pin.sources)}</p></article>`;
+  };
+
+  /** How each kind of thing on a page works, before the list of where they are. */
+  const kindSections = (topic: GuideTopic, all: readonly Pin[]) => {
+    const tally = new Map<string, number>();
+    for (const p of all) {
+      const name = p.cat === 'event' ? p.name : (p.label ?? CATEGORIES[p.cat].one);
+      tally.set(name, (tally.get(name) ?? 0) + 1);
+    }
+    const seen = new Set<string>();
+    const sections = [...tally].sort((a, b) => b[1] - a[1]).flatMap(([name, n]) => {
+      const guide = kindGuide(name);
+      // Kinds that share an explanation are only explained once.
+      if (!guide || seen.has(guide.what ?? name)) return [];
+      seen.add(guide.what ?? name);
+      return [`<section class="kind"><h3>${esc(name)} <span class="soft">(${n} on the map)</span></h3>${guide.what ? `<p>${esc(guide.what)}</p>` : ''}${guide.how.length ? `<ol>${guide.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}${guide.reward ? `<p class="box"><strong>What you get:</strong> ${esc(guide.reward)}</p>` : ''}${guide.need ? `<p class="box"><strong>What you need:</strong> ${esc(guide.need)}</p>` : ''}${tipList(guide.tips)}${guide.clash ? `<p class="box"><strong>Guides disagree:</strong> ${esc(guide.clash)}</p>` : ''}${videoList(guide.videos)}${guide.sources.length ? `<p class="links">Sources: ${sourceList(guide.sources)}</p>` : ''}</section>`];
+    }); // prettier-ignore
+    return sections.length || topic.how
+      ? `<h2 id="how-it-works">How it works</h2>${topic.how ? `<ol class="how">${topic.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}${sections.join('')}`
+      : '';
   };
 
   /** "12 doubloons" or "3 safes and 1 keypad door" */
@@ -167,8 +200,10 @@ ${table}
 
   const topicPage = (topic: GuideTopic): SiteFile => {
     const all = pins.filter((p) => topic.categories.includes(p.cat));
-    const written = REGIONS.flatMap((r) => all.filter((p) => !p.imported && inRegion(r, p)));
-    const rest = all.filter((p) => p.imported && !p.partOf);
+    const written = REGIONS.flatMap((r) =>
+      all.filter((p) => hasDirections(p) && !p.partOf && inRegion(r, p)),
+    );
+    const rest = all.filter((p) => !hasDirections(p) && !p.partOf);
     const parts = all.filter((p) => p.partOf).length;
     const hidden = allPins.filter((p) => p.story && topic.categories.includes(p.cat)).length;
     const path = topicPath(topic);
@@ -183,7 +218,7 @@ ${table}
 ${pageButton(topic.slug, 'See them all on the map')}
 ${jumpLinks(REGIONS.map((r) => ({ id: slugOf(r), name: r.name, n: written.filter((p) => inRegion(r, p)).length })).filter((r) => r.n))}`;
     const aside = drawMap(UP, written, rest, `Map of Leonida with ${topic.name.toLowerCase()} marked`, colorOf(all[0])); // prettier-ignore
-    const body = `${topic.how ? `<h2 id="how-it-works">How it works</h2><ol class="how">${topic.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+    const body = `${kindSections(topic, all)}
 ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${alsoMarked(rest)}
 <h2>More guides</h2>${topicLinks(topic)}`;
     return {
@@ -204,7 +239,7 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
 
   const regionPage = (region: Region, i: number): SiteFile => {
     const all = pins.filter((p) => inRegion(region, p));
-    const written = all.filter((p) => !p.imported && topicOf(p));
+    const written = all.filter((p) => !p.imported && p.description && topicOf(p));
     const path = regionPath(i);
     const sections = GUIDE_TOPICS.map((topic) => {
       const here = written.filter((p) => topic.categories.includes(p.cat));
@@ -223,7 +258,7 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
     const intro = `<p>${count(written.length, 'guide entry covers', 'guide entries cover')} this area, and the map marks ${count(all.length, 'location')} here in total. Pick a name for the full directions.</p>
 ${pageButton(REGION_PAGES[i].slug, 'Explore this area on the map')}
 ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filter((p) => t.categories.includes(p.cat)).length })).filter((t) => t.n))}`;
-    const aside = drawMap(UP, written, all.filter((p) => p.imported), `Map of ${region.name}`, '#ff5c9d'); // prettier-ignore
+    const aside = drawMap(UP, written, all.filter((p) => !written.includes(p)), `Map of ${region.name}`, '#ff5c9d'); // prettier-ignore
     const body = `${sections.join('')}
 <h2>Places in the area</h2><div class="cards small">${areas.join('')}</div>
 <h2>Other areas</h2>${regionLinks('../', i)}`;

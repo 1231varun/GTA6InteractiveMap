@@ -1,7 +1,8 @@
 import { distanceTo } from './distance';
 import { fieldCentre } from './fields';
 import type { MapFrame } from './frames';
-import { clamp, noise, smoothstep, type Vec2 } from './geometry';
+import { clamp, smoothstep, type Vec2 } from './geometry';
+import { heightOn, sampleGround, type GroundGrid } from './ground-grid';
 import type { Bridge, BuiltArea, Cover, Land, Road, RoadClass } from './landform';
 import type { Places } from './places';
 import { COVER, COVER_LAYERS, EDGE_STEP, SHORE_STEP, SURFACE, SURFACE_LAYERS, type SurveyBuilding, type SurveyInfo, type SurveyLine } from './survey-format'; // prettier-ignore
@@ -22,6 +23,8 @@ interface Grid {
   height: number;
 }
 const CLASS: Partial<Record<SurveyLine['kind'], RoadClass>> = { highway: 0, main: 1, lane: 2 };
+/** Map units between the spots a road is made of, close enough for its bends to look round. */
+export const DECK_STEP = 0.45;
 /** Beyond this many metres the fine shoreline picture is at its limit, and the rough one takes over. */
 const NEAR_SHORE = 58;
 
@@ -33,6 +36,8 @@ export class SurveyedLand implements Land {
   readonly rails: Road[];
   readonly runways: Road[];
   readonly builtAreas: BuiltArea[];
+  /** What the ground is drawn from. */
+  readonly ground: GroundGrid;
   /** North-west corner, in map units. */
   private readonly left: number;
   private readonly top: number;
@@ -54,6 +59,7 @@ export class SurveyedLand implements Land {
     this.builtAreas = Object.values(places).flatMap((p) =>
       p.u === undefined ? [] : [{ name: p.name, x: p.x, y: p.y, radius: p.u, height: p.h ?? 1 }],
     );
+    this.ground = this.layGround();
     const ofKind = (...kinds: SurveyLine['kind'][]) => survey.lines.filter((l) => kinds.includes(l.kind));
     this.roads = ofKind('highway', 'main', 'lane').map((l) => this.layRoad(l, CLASS[l.kind]!));
     this.rails = ofKind('rail').map((l) => this.layRoad(l, 1));
@@ -135,6 +141,15 @@ export class SurveyedLand implements Land {
       this.coverShare(...fieldCentre(x, y), COVER.field) > 0.45 && this.coverShare(x, y, COVER.field) > 0.3
     );
   }
+  /** Whether a spot is on a runway or close beside it. */
+  isAirfield(x: number, y: number) {
+    return this.runways.some(({ deck, halfWidth = 0 }) => {
+      const [a, b] = [deck[0], deck[deck.length - 1]];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1);
+      return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < halfWidth + 5;
+    });
+  }
   /** Rivers and lakes are part of the shoreline here. */
   isWet() {
     return false;
@@ -145,53 +160,81 @@ export class SurveyedLand implements Land {
   }
 
   heightAt(x: number, y: number) {
-    const shore = this.shoreAt(x, y);
-    if (shore <= 0) return 0;
+    return heightOn(this.ground, x, y);
+  }
+  /** One spot for each cell of the relief picture, at its middle. */
+  private layGround() {
     const { relief } = this.survey.info;
-    const metres = this.blend(x, y, relief, this.survey.relief) * relief.step;
-    const height = metres * this.scale;
-    // Markers only give the broad shape of the hills, so wild ground gets some roughness of its own.
-    const wild = this.coverShare(x, y, COVER.forest) * smoothstep(1.2, 8, height);
-    const rough = (noise(x / 9, y / 9) - 0.5) * 2.4 + (noise(x / 3.7 + 5, y / 3.7) - 0.5) * 0.7;
-    return 0.12 + Math.max(0, height + rough * wild) * smoothstep(0, 2.4, shore);
+    const step = relief.cell * this.scale;
+    // Only the sea is stored as zero. Lakes and rivers keep the height of the land they lie in.
+    const sea = this.survey.relief.map((z) => (z ? 0 : 1));
+    const bounds = { x0: this.left + step / 2, y0: this.top + step / 2, x1: this.left + (relief.width - 0.5) * step, y1: this.top + (relief.height - 0.5) * step }; // prettier-ignore
+    let i = 0;
+    return sampleGround(bounds, step, (x, y) => {
+      const metres = this.survey.relief[i++] * relief.step;
+      if (!metres) return 0;
+      const shore = this.shoreAt(x, y);
+      // Land eases down to the beach, so it never ends in a cliff where the sea starts.
+      const byTheSea = this.blend(x, y, relief, sea) > 0 || this.blend(x + step, y, relief, sea) > 0 || this.blend(x - step, y, relief, sea) > 0 || this.blend(x, y + step, relief, sea) > 0 || this.blend(x, y - step, relief, sea) > 0; // prettier-ignore
+      const ease = byTheSea ? smoothstep(0, 2.4, shore) : 1;
+      return metres * this.scale * ease + (shore > 0 ? 0.12 : 0);
+    });
   }
 
   /* ── Roads ── */
 
-  private layRoad({ width, points }: SurveyLine, roadClass: RoadClass): Road {
-    const halfWidth = (width / 2) * this.scale;
+  private layRoad({ width, points, halves, gaps }: SurveyLine, roadClass: RoadClass): Road {
     const line = points.map((p) => this.frame.toMap(p));
-    const dense: Vec2[] = [];
+    const deck: Road['deck'] = [];
+    const widths: number[] = [];
+    const medians: number[] = [];
+    const add = (x: number, y: number, half: number, gap: number) => {
+      deck.push([x, y, this.heightAt(x, y) + 0.03]);
+      widths.push(half * this.scale);
+      medians.push(gap * this.scale);
+    };
     for (let i = 0; i + 1 < line.length; i++) {
       const [a, b] = [line[i], line[i + 1]];
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.9));
-      for (let s = 0; s < n; s++)
-        dense.push([a[0] + ((b[0] - a[0]) * s) / n, a[1] + ((b[1] - a[1]) * s) / n]);
+      const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / DECK_STEP));
+      for (let s = 0; s < n; s++) {
+        const t = s / n;
+        const mix = (from: number, to: number) => from + (to - from) * t;
+        add(mix(a[0], b[0]), mix(a[1], b[1]), mix(halves[i], halves[i + 1]), mix(gaps[i], gaps[i + 1]));
+      }
     }
-    dense.push(line[line.length - 1]);
-    const deck = dense.map(([x, y]): Road['deck'][number] => [x, y, this.heightAt(x, y) + 0.03]);
-    const isOver = dense.map(([x, y]) => this.shoreAt(x, y) < 0);
-    for (let i = 0; i < dense.length; i++) {
+    const last = line.length - 1;
+    add(line[last][0], line[last][1], halves[last], gaps[last]);
+    const halfWidth = (width / 2) * this.scale;
+    const isOver = deck.map(([x, y]) => this.shoreAt(x, y) < 0);
+    for (let i = 0; i < deck.length; i++) {
       if (!isOver[i]) continue;
       let end = i;
-      while (end < dense.length && isOver[end]) end++;
-      this.raiseBridge(deck, i, end, roadClass, halfWidth);
+      while (end < deck.length && isOver[end]) end++;
+      this.raiseBridge(deck, i, end, roadClass, halfWidth, widths);
       i = end;
     }
-    return { roadClass, points: line, deck, halfWidth };
+    return { roadClass, points: line, deck, halfWidth, widths, medians };
   }
   /** Long crossings rise to let boats through. Short ones stay low. */
-  private raiseBridge(deck: Road['deck'], from: number, to: number, roadClass: RoadClass, halfWidth: number) {
-    const ramp = 6;
+  private raiseBridge(
+    deck: Road['deck'],
+    from: number,
+    to: number,
+    roadClass: RoadClass,
+    halfWidth: number,
+    widths: number[],
+  ) {
+    // prettier-ignore
+    const ramp = 12;
     const [first, last] = [Math.max(0, from - ramp), Math.min(deck.length - 1, to + ramp)];
-    const rise = clamp((to - from) * 0.035, 0.12, roadClass === 0 ? 1.1 : 0.7);
+    const rise = clamp((to - from) * 0.0175, 0.12, roadClass === 0 ? 1.1 : 0.7);
     const [start, finish] = [deck[first][2], deck[last][2]];
     for (let i = first; i <= last; i++) {
       const t = (i - first) / Math.max(1, last - first);
-      const reach = Math.min(1, Math.min(i - first, last - i) / Math.min(16, (last - first) / 2));
+      const reach = Math.min(1, Math.min(i - first, last - i) / Math.min(32, (last - first) / 2));
       const eased = reach * reach * (3 - 2 * reach);
       deck[i][2] = Math.max(deck[i][2], start + (finish - start) * t + rise * eased);
     }
-    if (to - from > 2) this.bridges.push({ roadClass, halfWidth, deck: deck.slice(first, last + 1) });
+    if (to - from > 4) this.bridges.push({ roadClass, halfWidth, deck: deck.slice(first, last + 1), widths: widths.slice(first, last + 1) }); // prettier-ignore
   }
 }

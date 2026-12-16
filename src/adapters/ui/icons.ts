@@ -1,17 +1,23 @@
 import { CATEGORIES, GROUPS } from '../../data/catalogue';
-import type { Category } from '../../domain/pins';
+import { KIND_ICONS, iconOf, type Icon } from '../../data/kinds';
+import type { Category, Pin } from '../../domain/pins';
 
 const GROUP_COLORS = Object.fromEntries(GROUPS.map((g) => [g.id, g.color]));
 const STROKE =
   'fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"';
 
 export const colorOf = (category: Category) => GROUP_COLORS[CATEGORIES[category].g];
-export const glyph = (category: Category) => {
-  const { icon, line } = CATEGORIES[category];
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}" ${line ? STROKE : 'fill="currentColor"'}/></svg>`;
-};
-export const badge = (category: Category) =>
-  `<span class="dot" style="--c:${colorOf(category)}">${glyph(category)}</span>`;
+const glyph = ({ icon, line }: Icon) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}" ${line ? STROKE : 'fill="currentColor"'}/></svg>`;
+const dot = (category: Category, icon: Icon) =>
+  `<span class="dot" style="--c:${colorOf(category)}">${glyph(icon)}</span>`;
+export const badge = (category: Category) => dot(category, CATEGORIES[category]);
+/** The same for one exact kind, such as a barber among the shops. */
+export const kindBadge = (category: Category, kind: string) =>
+  dot(category, KIND_ICONS[kind] ?? CATEGORIES[category]);
+export const pinBadge = (pin: Pin) => dot(pin.cat, iconOf(pin));
+export const playIcon =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.500A2.500 2.500 0 0 1 5.500 5h13A2.500 2.500 0 0 1 21 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 16.500zM10 8.800v6.400l5.500-3.200z" fill="currentColor" fill-rule="evenodd"/></svg>';
 export const houseBadge = `<span class="dot"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11zM10 20v-6h4v6" ${STROKE}/></svg></span>`;
 export const placeBadge =
   '<span class="dot" style="--c:#f7f2ff"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2.4"/></svg></span>';

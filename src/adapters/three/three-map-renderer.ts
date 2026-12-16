@@ -2,7 +2,6 @@ import { LinearSRGBColorSpace, Scene, WebGLRenderer } from 'three';
 import type {
   CameraView,
   DecodedImage,
-  FootprintReader,
   Insets,
   MapRenderer,
   MapStyle,
@@ -11,9 +10,6 @@ import type {
 } from '../../application/ports';
 import type { Pin } from '../../domain/pins';
 import type { Projection } from '../../domain/projection';
-import { guessHeight } from '../../domain/skyline';
-import type { TileAddress, TileSet } from '../../domain/tiles';
-import { CameraGroundView } from './camera-ground-view';
 import { CameraRig, type Stage } from './camera-rig';
 import { Finish } from './finish';
 import { ImageLayer, type Extent } from './image-layer';
@@ -25,12 +21,10 @@ import { PaceKeeper } from './pace-keeper';
 import { BACKDROP, COLOR_KEYS, displayColor, lightFor } from './palette';
 import type { Quality } from './quality';
 import { createSky } from './sky';
-import { TileBuildings } from './tile-buildings';
-import { TileLayer } from './tile-layer';
 import { applyLight, createUniforms, shaderHeader } from './uniforms';
 
 /** Either the drawn world or the measured one, with what both need. */
-export type World = { footprints: FootprintReader; projection: Projection } & (
+export type World = { projection: Projection } & (
   ({ kind: 'drawn' } & DrawnWorld) | ({ kind: 'measured' } & MeasuredWorld)
 );
 
@@ -44,12 +38,6 @@ const MEASURED: Stage = {
   minDistance: 4,
   home: { x: 512, y: 525, tiltedY: 560, width: 880, height: 1310 },
 };
-/** The part of the tile grid that holds the state. */
-const TILES: Stage = {
-  limits: { x0: -100, x1: 1050, y0: -120, y1: 1230 },
-  minDistance: 12,
-  home: { x: 500, y: 545, tiltedY: 545, width: 1000, height: 1290 },
-};
 const imageStage = ({ x0, x1, y0, y1 }: Extent): Stage => {
   const [x, y, margin] = [(x0 + x1) / 2, (y0 + y1) / 2, 60];
   return {
@@ -59,8 +47,6 @@ const imageStage = ({ x0, x1, y0, y1 }: Extent): Stage => {
   };
 };
 
-/** How much of the tiles' own colour is left when they're softened. */
-const SOFT_COLOR = 0.38;
 const IDLE_FRAME = 0.045;
 
 /** Draws everything with three.js. */
@@ -73,13 +59,10 @@ export class ThreeMapRenderer implements MapRenderer {
   private readonly sky;
   private readonly own: MapScene;
   private readonly images: ImageLayer;
-  private readonly tiles: TileLayer;
-  private readonly tileBuildings: TileBuildings;
-  private readonly groundView = new CameraGroundView();
   private finish: Finish | null = null;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  private base: 'drawn' | 'image' | 'tiles' = 'drawn';
+  private base: 'drawn' | 'image' = 'drawn';
   private style: MapStyle = 'scenic';
   private time: TimeOfDay = 'dusk';
   private light = lightFor('scenic', 'dusk');
@@ -99,7 +82,6 @@ export class ThreeMapRenderer implements MapRenderer {
     private readonly world: World,
     quality: Quality,
   ) {
-    const { land, projection, footprints } = world;
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: true,
@@ -122,15 +104,6 @@ export class ThreeMapRenderer implements MapRenderer {
         : createMeasuredScene(world, quality, materials, this.uniforms, header, wake);
     this.scene.add(this.sky, ...this.own.parts, this.own.trees);
     this.images = new ImageLayer(this.scene);
-    this.tiles = new TileLayer(this.scene, this.uniforms, header, wake);
-    this.tileBuildings = new TileBuildings(
-      this.scene,
-      this.uniforms,
-      header,
-      footprints,
-      (area, game, roll) => guessHeight(area, projection.toMap(game), land.builtAreas, roll),
-      wake,
-    );
     if (quality.high) this.finish = new Finish(this.renderer, this.scene, this.rig.camera);
     this.applyLight();
   }
@@ -235,30 +208,14 @@ export class ThreeMapRenderer implements MapRenderer {
     this.focus = on ? 1 : 0;
     this.wake();
   }
-  setSoft(on: boolean) {
-    this.tiles.setColor(on ? SOFT_COLOR : 1);
-    this.wake();
-  }
   showDrawn() {
     this.images.clear();
-    this.clearTiles();
     this.useBase('drawn', this.ownStage);
   }
   showImage(image: DecodedImage) {
-    this.clearTiles();
     const { placement, extent } = this.images.show(image);
     this.useBase('image', imageStage(extent));
     return placement;
-  }
-  showTiles(set: TileSet, url: (tile: TileAddress) => string) {
-    this.images.clear();
-    this.tiles.show(set, url);
-    this.tileBuildings.show(set, url);
-    this.useBase('tiles', TILES);
-  }
-  private clearTiles() {
-    this.tiles.clear();
-    this.tileBuildings.clear();
   }
   private useBase(base: typeof this.base, stage: Stage) {
     this.base = base;
@@ -268,7 +225,7 @@ export class ThreeMapRenderer implements MapRenderer {
     for (const part of this.own.parts) part.visible = drawn;
     this.useLight();
   }
-  /** Tiles are always lit like the scenic map. The plain street style is only for our own. */
+  /** The plain street style is only for our own map. */
   private get lightStyle(): MapStyle {
     return this.base === 'drawn' ? this.style : 'scenic';
   }
@@ -362,14 +319,6 @@ export class ThreeMapRenderer implements MapRenderer {
   }
   private updateScene(seconds: number) {
     const { rig } = this;
-    if (this.base === 'tiles') {
-      const { rise, p } = rig.view;
-      this.groundView.look(rig.camera, rig.height * this.renderer.getPixelRatio());
-      this.tiles.update(this.groundView, Math.min(1, rise) * Math.min(1, p * 2), seconds);
-      this.tileBuildings.update(this.groundView, rise > 0.06, seconds);
-      this.sky.visible = p > 0.7;
-      return;
-    }
     if (this.base !== 'drawn') return;
     const isScenic = this.style === 'scenic';
     this.own.update({

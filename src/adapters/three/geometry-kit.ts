@@ -23,6 +23,19 @@ export function part(geometry: BufferGeometry, color: string, kind = 0): BufferG
   return g;
 }
 
+/**
+ * Lets go of a shape's numbers once the graphics card has its own copy. For large shapes that never change.
+ * Its bounding sphere has to be set first, because it can't be worked out afterwards.
+ */
+export function keepOnCard<T extends BufferGeometry>(geometry: T): T {
+  const drop = function (this: BufferAttribute) {
+    this.array = new (this.array.constructor as Float32ArrayConstructor)(0);
+  };
+  for (const attribute of [...Object.values(geometry.attributes), geometry.index])
+    if (attribute instanceof BufferAttribute) attribute.onUpload(drop);
+  return geometry;
+}
+
 /** A box standing on y. */
 export const box = (
   w: number,

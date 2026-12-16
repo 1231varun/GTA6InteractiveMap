@@ -1,9 +1,9 @@
-import { CATEGORIES } from '../../data/catalogue';
 import { PLACES } from '../../data/places';
 import type { Places } from '../../domain/places';
 import type { Ui } from './context';
 import { $, esc } from './dom';
-import { badge, placeBadge } from './icons';
+import { pinBadge, placeBadge } from './icons';
+import { kindOf } from './pin-row';
 
 /** Finds places and pins as you type. */
 export class SearchBox {
@@ -34,10 +34,8 @@ export class SearchBox {
     const rows = this.hits.map((hit, i) => {
       const isPlace = 'place' in hit;
       const name = isPlace ? (PLACES as Places)[hit.place].name : hit.pin.name;
-      const detail = isPlace
-        ? 'Place'
-        : `${CATEGORIES[hit.pin.cat].one}, ${this.ui.guide.placeName(hit.pin)}`;
-      return `<li data-i="${i}" aria-selected="${i === 0}">${isPlace ? placeBadge : badge(hit.pin.cat)}<span>${esc(name)}<small>${esc(detail)}</small></span></li>`;
+      const detail = isPlace ? 'Place' : `${kindOf(hit.pin)}, ${this.ui.guide.placeName(hit.pin)}`;
+      return `<li data-i="${i}" aria-selected="${i === 0}">${isPlace ? placeBadge : pinBadge(hit.pin)}<span>${esc(name)}<small>${esc(detail)}</small></span></li>`;
     });
     this.list.innerHTML =
       rows.join('') || '<li class="none">No match. Try a shorter word or a town name.</li>';

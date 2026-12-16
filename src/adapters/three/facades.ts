@@ -47,9 +47,14 @@ export const BUILDING_FRAGMENT = /* glsl */ `varying vec3 vP,vNn,vW,vF; ${NOISE}
       else { // a shed: ribbed metal, roller doors, a strip of high windows
         float door=step(floorNo,.9)*step(.66,h21(vec2(floor(q.x*.5),seed*41.))); vec2 d=vec2(fract(q.x*.5),q.y); float roller=door*box(d,.14,.86,0.,1.25);
         wall=mix(tone,vec3(.86,.87,.88),.5)*(.95+.07*step(.5,fract(vW.x*16.))*tiny); wall=mix(wall,vec3(.66,.69,.72)*(.92+.1*step(.5,fract(q.y*9.))*tiny),roller); window=box(vec2(k.x,span-q.y),.1,.9,.35,.72)*step(1.7,span); lit*=.5; cover=.1; }
-      vec3 near=mix(wall*L,pane,window*.92), away=mix(tone*L,pane,cover*.8); near=mix(near,lamp*.92,window*lit*uNight*.8); near+=wall*glow*uNight; away=mix(away,lamp*.85,cover*.26*uNight);
+      vec3 near=mix(wall*L,pane,window*.92), away=mix(tone*L,pane,cover*.8); near=mix(near,lamp*.92,window*lit*uNight*.8); near+=wall*glow*uNight; // further off, single windows; from afar, only whole floors and corners that are lit more than others
+      float farther=smoothstep(.1,.32,uPx), bunch=h21(floor(vec2(bay*.34,floorNo*.2))+seed*37.); vec3 room=mix(vec3(1.,.76,.46),vec3(.95,.96,1.),step(.72,fract(own*13.)));
+      float single=lit*box(k,.16,.84,.24,.86)*min(1.,cover*1.5), many=cover*(.3+.35*bunch); away=mix(away,room,mix(single*.95,many,farther)*uNight);
       c=mix(away,near,fine);
-      c*=.74+.26*smoothstep(0.,.45,y); c*=1.-.1*(1.-smoothstep(0.,.05,vW.z-y)); }
+      c*=.74+.26*smoothstep(0.,.45,y); c*=1.-.1*(1.-smoothstep(0.,.05,vW.z-y));
+      // the tallest towers wear a band of light
+      float crown=(1.-smoothstep(.05,.24,vW.z-y))*smoothstep(3.6,5.,vW.z)*step(.3,fract(seed*47.)); float hue=fract(seed*61.);
+      c=mix(c,(hue<.35?vec3(1.,.36,.66):hue<.6?vec3(.36,.88,1.):hue<.8?vec3(.72,.5,1.):vec3(1.,.88,.66))*1.25,crown*uNight*.9); }
     if(piece>.5) c*=1.-.42*uNight;
     c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(.86,.9,.98),uFocus*.8);
     vec3 plain=mix(c_city,c_asph,.5)*(.86+.2*max(0.,n.y)+.1*dot(n,uDir)); c=mix(c,plain,uPlain);

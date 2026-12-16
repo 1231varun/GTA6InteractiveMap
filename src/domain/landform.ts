@@ -28,8 +28,12 @@ export interface Road {
   /** Half the width of the road, when it's known. */
   halfWidth?: number;
   points: Vec2[];
-  /** x, y and surface height, about one unit apart. */
+  /** x, y and surface height, evenly spaced. */
   deck: [number, number, number][];
+  /** Half the width at each spot of the deck, when it was measured. */
+  widths?: number[];
+  /** Half the strip between two carriageways at each spot. 0 where there's only one. */
+  medians?: number[];
 }
 
 export interface Bridge {
@@ -37,6 +41,8 @@ export interface Bridge {
   /** Half the width of the deck, when it's known. */
   halfWidth?: number;
   deck: [number, number, number][];
+  /** The same at each spot, when it was measured. */
+  widths?: number[];
 }
 
 export const BOUNDS = { x0: -150, y0: -190, x1: 1110, y1: 1330 } as const;

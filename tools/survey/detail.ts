@@ -9,6 +9,7 @@ import { GROUP } from './patches';
 import { Picture, readKinds } from './picture';
 import { eachPatch, signedDistance, simplifyRing, soften, squareUp, type Mask } from './raster';
 import { readParts, type Part } from './roofs';
+import { STROKE, StrokeIndex, cleanEdge, type StrokeKind } from './strokes';
 
 export interface DetailSetup {
   folder: string;
@@ -20,6 +21,8 @@ export interface DetailSetup {
   kind: SharedArrayBuffer;
   deck: SharedArrayBuffer;
   surface: SharedArrayBuffer;
+  /** Every road as a run of smooth segments, in coarse cells. See StrokeIndex. */
+  strokes: SharedArrayBuffer;
 }
 export interface DetailReply {
   /** Tiles written, as column and row of the finest level. */
@@ -34,11 +37,14 @@ const picture = new Picture(setup.folder);
 const [coarseKind, coarseDeck, surface] = [setup.kind, setup.deck, setup.surface].map(
   (b) => new Uint8Array(b),
 );
+const strokes = new StrokeIndex(new Float32Array(setup.strokes));
 const WIDTH = setup.count[0] * TILE;
 const HEIGHT = setup.count[1] * TILE;
 /** Fine cells in a coarse tile. */
 const CORE = TILE * 2;
 const FINE_CELL = 0.75;
+/** Metres between a road's curve and the picture: up to the first they agree, and past the second they don't. */
+const AGREES = [0.9, 4.6] as const;
 
 /** Kinds at full detail, with the coarse pass settling whatever takes a wider view to know. */
 function kindsAt(x0: number, y0: number, span: number) {
@@ -75,28 +81,48 @@ function measureSurface(column: number, row: number) {
     },
   );
   const maskOf = (...kinds: number[]) => kind.map((k) => (kinds.includes(k) ? 1 : 0));
-  const layers: [Mask, number][] = [
-    [kind.map((k, i) => (k === KIND.water || deck[i] ? 0 : 1)), SHORE_STEP],
-    [maskOf(KIND.road, KIND.highway, KIND.track), EDGE_STEP],
-    [maskOf(KIND.highway), EDGE_STEP],
-    [kind.map((k) => (k >= KIND.paved ? 1 : 0)), EDGE_STEP],
-    [maskOf(KIND.sand), EDGE_STEP],
-    [maskOf(KIND.low, KIND.tall), EDGE_STEP],
-    [kind.map((k, i) => (k === KIND.rail || deck[i] ? 1 : 0)), EDGE_STEP],
-    [maskOf(KIND.path), EDGE_STEP],
+  /** Fences and garden walls share the buildings' colours, but they're only a cell or two thick. */
+  const withoutWalls = (mask: Mask) => {
+    const inside = signedDistance(mask, span);
+    eachPatch(mask, span, (cells) => {
+      if (cells.every((i) => inside[i] < 2)) for (const i of cells) mask[i] = 0;
+    });
+    return mask;
+  };
+  /** Metres to the edge of a shape, with the stairs of the picture smoothed off. */
+  const edgeOf = (mask: Mask, passes: number) => {
+    const marked = mask.reduce((sum, v) => sum + v, 0);
+    if (marked === 0 || marked === mask.length)
+      return new Float32Array(mask.length).fill(marked ? 999 : -999);
+    const far = signedDistance(mask, span).map((d) => Math.max(-130, Math.min(130, d)));
+    return soften(far, span, passes).map((d) => d * FINE_CELL);
+  };
+  /** Where a road's own smooth curve matches the picture, its edge is drawn from the curve. */
+  const roadEdge = (mask: Mask, kinds: readonly StrokeKind[], passes = 5) => {
+    const curve = strokes.field(column * TILE - margin / 2, row * TILE - margin / 2, span, 2, kinds);
+    return cleanEdge(edgeOf(mask, passes), curve.map((d) => d * FINE_CELL * 2), AGREES); // prettier-ignore
+  };
+  const road = maskOf(KIND.road, KIND.highway, KIND.track);
+  const roads = roadEdge(road, [STROKE.street, STROKE.highway]);
+  // Paving runs on under the road for a little way, so the two never leave a gap between them.
+  const beside = signedDistance(kind.map((k, i) => (k >= KIND.paved && !road[i] ? 1 : 0)), span); // prettier-ignore
+  const paved = edgeOf(beside.map((d, i) => (d > 0 || (road[i] && d > -4) ? 1 : 0)) as unknown as Mask, 3);
+  const layers: [Float32Array, number][] = [
+    [edgeOf(kind.map((k, i) => (k === KIND.water || deck[i] ? 0 : 1)), 3), SHORE_STEP], // prettier-ignore
+    [roads, EDGE_STEP],
+    [roadEdge(maskOf(KIND.highway), [STROKE.highway]), EDGE_STEP],
+    [paved.map((d, i) => Math.max(d, roads[i])), EDGE_STEP],
+    [edgeOf(maskOf(KIND.sand), 3), EDGE_STEP],
+    [edgeOf(withoutWalls(maskOf(KIND.low, KIND.tall)), 1), EDGE_STEP],
+    [edgeOf(kind.map((k, i) => (k === KIND.rail || deck[i] ? 1 : 0)), 2), EDGE_STEP], // prettier-ignore
+    [roadEdge(maskOf(KIND.path), [STROKE.path], 2), EDGE_STEP],
   ];
   const fine = new Uint8Array(CORE * CORE * SURFACE_LAYERS);
-  layers.forEach(([mask, step], layer) => {
-    const marked = mask.reduce((sum, v) => sum + v, 0);
-    const isPlain = marked === 0 || marked === mask.length;
-    const field = isPlain ? null : soften(signedDistance(mask, span).map((d) => Math.max(-130, Math.min(130, d))), span, 1); // prettier-ignore
+  layers.forEach(([field, step], layer) => {
     for (let y = 0; y < CORE; y++)
       for (let x = 0; x < CORE; x++) {
-        const metres = field ? field[(y + margin) * span + x + margin] * FINE_CELL : marked ? 999 : -999;
-        fine[(y * CORE + x) * SURFACE_LAYERS + layer] = Math.max(
-          0,
-          Math.min(255, Math.round(128 + metres / step)),
-        );
+        const metres = field[(y + margin) * span + x + margin];
+        fine[(y * CORE + x) * SURFACE_LAYERS + layer] = Math.max(0, Math.min(255, Math.round(128 + metres / step))); // prettier-ignore
       }
   });
   return fine;

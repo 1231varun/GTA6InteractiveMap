@@ -1036,20 +1036,6 @@ body.drop::after {
 #layersmenu .wide {
   grid-column: 1 / -1;
 }
-#layersmenu .note {
-  margin: 2px;
-  font-size: 13px;
-}
-#layersmenu .note a {
-  color: var(--accent);
-}
-#layersmenu label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 3px 2px;
-  font-size: 14px;
-}
 
 /* Controls */
 #view {
@@ -1318,23 +1304,140 @@ body.drop::after {
   background: #ffc9d7;
 }
 
-/* Who owns the map picture, when it isn't ours */
-#credit {
-  position: absolute;
-  right: 14px;
-  bottom: 2px;
-  font-size: 11px;
-  color: #fff;
-  text-shadow:
-    0 0 4px #000,
-    0 0 2px #000;
-  pointer-events: none;
+/* Single kinds inside a category */
+.catrow {
+  display: flex;
+  align-items: stretch;
 }
-@media (max-width: 900px) {
-  #credit {
-    left: 10px;
-    right: auto;
-    bottom: calc(74px + env(safe-area-inset-bottom));
-    font-size: 10px;
+.catrow .cat {
+  flex: 1;
+  min-width: 0;
+}
+.unfold {
+  flex: none;
+  width: 34px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.unfold[aria-expanded='true'] {
+  transform: rotate(90deg);
+}
+.unfold:hover {
+  color: var(--accent);
+}
+.kinds {
+  margin: 0 0 6px 14px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+}
+.cat.kind {
+  font-size: 14px;
+  padding-block: 3px;
+}
+
+/* Reading on a card */
+#card .tips {
+  list-style: disc;
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+#card .tips li {
+  margin: 3px 0;
+}
+#card .reward strong {
+  color: #c9f27b;
+}
+#card .video {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--raise);
+  color: var(--text);
+  text-decoration: none;
+  line-height: 1.3;
+}
+#card .video:hover {
+  background: #37335f;
+}
+#card .video svg {
+  flex: none;
+  width: 26px;
+  color: #ff5f6d;
+}
+#card .video small {
+  display: block;
+  color: var(--soft);
+  font-size: 12.5px;
+}
+#card .about {
+  margin: 14px 0;
+  padding: 10px 13px 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+#card .about summary {
+  margin-bottom: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Guides open over the map */
+#reader {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 40;
+  width: min(980px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  box-shadow: -18px 0 60px #000a;
+}
+#reader[hidden] {
+  display: none;
+}
+#reader header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 18px;
+  border-bottom: 1px solid var(--line);
+}
+#reader header a {
+  color: var(--soft);
+  font-size: 14px;
+}
+#reader .icon {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--raise);
+  color: var(--text);
+  font-size: 22px;
+  cursor: pointer;
+}
+#reader iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #reader {
+    animation: slide-in 0.22s ease-out;
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(40px);
+      opacity: 0;
+    }
   }
 }

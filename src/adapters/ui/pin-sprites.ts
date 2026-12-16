@@ -1,9 +1,10 @@
-import { CATEGORIES } from '../../data/catalogue';
+import type { Icon } from '../../data/kinds';
 import type { Category } from '../../domain/pins';
 import { colorOf } from './icons';
 
 export interface PinLook {
   category: Category;
+  icon: Icon;
   /** Radius of the round part, in screen pixels. */
   radius: number;
   found: boolean;
@@ -28,10 +29,10 @@ const ACCENT = '#fff5c9';
 /** The round part sits this far above the tip, so the sides meet it without a kink. */
 export const LIFT = Math.SQRT2;
 
-const icons = new Map<Category, Path2D>();
-const iconOf = (category: Category) => {
-  const known = icons.get(category) ?? new Path2D(CATEGORIES[category].icon);
-  icons.set(category, known);
+const paths = new Map<string, Path2D>();
+const pathOf = ({ icon }: Icon) => {
+  const known = paths.get(icon) ?? new Path2D(icon);
+  paths.set(icon, known);
   return known;
 };
 
@@ -55,7 +56,7 @@ export class PinSprites {
   }
   get(look: PinLook): Sprite {
     const badge = look.count > 1 && look.radius >= COUNT_RADIUS ? Math.min(look.count, 100) : 1;
-    const key = [look.category, look.radius, look.found, look.state, badge].join();
+    const key = [look.category, look.icon.icon, look.radius, look.found, look.state, badge].join();
     const known = this.sprites.get(key);
     if (known) return known;
     const sprite = this.paint({ ...look, count: badge });
@@ -63,7 +64,7 @@ export class PinSprites {
     return sprite;
   }
 
-  private paint({ category, radius: r, found, count, state }: PinLook): Sprite {
+  private paint({ category, icon, radius: r, found, count, state }: PinLook): Sprite {
     const margin = 9;
     const width = r * 2 + margin * 2;
     const height = r * (1 + LIFT) + margin * 2;
@@ -97,7 +98,6 @@ export class PinSprites {
     g.fill(shape);
 
     if (r >= ICON_RADIUS) {
-      const { line } = CATEGORIES[category];
       g.save();
       g.translate(0, -r * LIFT);
       g.scale((r * 1.36) / 24, (r * 1.36) / 24);
@@ -105,8 +105,8 @@ export class PinSprites {
       g.fillStyle = g.strokeStyle = found ? '#fff' : INK;
       g.lineWidth = 2.3;
       g.lineCap = 'round';
-      if (line) g.stroke(iconOf(category));
-      else g.fill(iconOf(category));
+      if (icon.line) g.stroke(pathOf(icon));
+      else g.fill(pathOf(icon));
       g.restore();
     }
     if (count > 1) this.paintCount(g, count, r);

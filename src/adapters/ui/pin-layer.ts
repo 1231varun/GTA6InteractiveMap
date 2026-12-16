@@ -1,4 +1,5 @@
 import type { Projected } from '../../application/ports';
+import { iconOf } from '../../data/kinds';
 import { clamp } from '../../domain/geometry';
 import type { Pin } from '../../domain/pins';
 import { LIFT, PinSprites, type PinLook } from './pin-sprites';
@@ -97,6 +98,7 @@ export class PinLayer {
   private stamp({ items, left, top, isFound, radius }: PinMark, state: PinLook['state'], scale: number) {
     const { image, tipX, tipY } = this.sprites.get({
       category: items[0].cat,
+      icon: iconOf(items[0]),
       radius,
       found: isFound,
       count: items.length,

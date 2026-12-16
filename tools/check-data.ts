@@ -13,7 +13,8 @@ for (const pin of pins) {
   seen.add(pin.id);
   if (!CATEGORIES[pin.cat]) report(`unknown category ${pin.cat}`);
   if (!places[pin.place]) report(`unknown place ${pin.place}`);
-  for (const source of pin.sources) if (!SOURCES[source]) report(`unknown source ${source}`);
+  for (const source of pin.sources)
+    if (!SOURCES[source] && !source.startsWith('https://')) report(`unknown source ${source}`);
   if (!pin.imported && !pin.description) report('no description');
   if (!Number.isFinite(pin.x + pin.y)) report('no position');
   if (!pin.underwater && land.shoreAt(pin.x, pin.y) < 0) adrift++;

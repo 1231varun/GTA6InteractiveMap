@@ -1,17 +1,10 @@
 import type { BaseMapOption } from '../../application/base-maps';
 import type { Ui } from './context';
-import { $, each, esc, onClick } from './dom';
+import { $, esc, onClick } from './dom';
 
-const swatch = ({ id, kind, preview }: BaseMapOption) =>
-  kind === 'tiles' && preview
-    ? `<i style="background-image:url('${esc(preview)}');background-size:165%;background-position:8% 42%"></i>`
-    : `<i class="${kind === 'drawn' ? id : 'mine'}"></i>`;
+const swatch = ({ id, kind }: BaseMapOption) => `<i class="${kind === 'drawn' ? id : 'mine'}"></i>`;
 
-/** Copies opened on this computer, where the user's tiles exist but can't be reached. */
-const isLocalCopy = () => /^(file:|.*\/\/(localhost|127\.0\.0\.1)[:/])/.test(location.href);
-const NO_TILES = `<p class="note wide">Your own map tiles aren't in this copy. Start the app with <code>npm run dev</code>, then <a href="http://localhost:5173/">open it here</a>.</p>`;
-
-/** Switches between map styles, tiles on this computer and the user's own images. */
+/** Switches between map styles and the user's own images. */
 export class LayersMenu {
   private readonly button = $('#layersbtn');
   private readonly menu = $('#layersmenu');
@@ -31,31 +24,18 @@ export class LayersMenu {
     this.button.setAttribute('aria-expanded', String(open));
   }
   private render() {
-    const { maps, actions, guide } = this.ui;
-    const { soft, patches } = guide.settings;
-    const tick = (key: string, on: boolean, text: string) =>
-      `<label class="wide"><input type="checkbox" data-tick="${key}" ${on ? 'checked' : ''}>${text}</label>`;
+    const { maps, actions } = this.ui;
     const options = maps.options.map(
       (o) =>
         `<button class="style" role="radio" data-base="${esc(o.id)}" aria-checked="${o.id === maps.current}">${swatch(o)}<span>${esc(o.name)}</span></button>`,
     );
     this.menu.innerHTML = `${options.join('')}
-      ${isLocalCopy() && !maps.options.some((o) => o.kind === 'tiles') ? NO_TILES : ''}
-      ${maps.canSoften ? tick('soft', soft, 'Softer colours') : ''}
-      ${maps.hasPatches ? tick('patches', patches, "Add other fans' drawings") : ''}
       ${maps.image ? '<button class="wide" data-do="align">Line up this image</button>' : ''}
       <button class="wide" data-do="add">Add my own map image</button>`;
     onClick(this.menu, '[data-base]', ({ dataset }) => {
       this.toggle(false);
       void maps.choose(dataset.base!);
     });
-    each(this.menu, '[data-tick]', (box) =>
-      box.addEventListener('change', () => {
-        const { checked } = box as HTMLInputElement;
-        if (box.dataset.tick === 'soft') maps.setSoft(checked);
-        else maps.setPatches(checked);
-      }),
-    );
     onClick(this.menu, '[data-do=add]', () => $('#mapfile').click());
     onClick(this.menu, '[data-do=align]', () => {
       this.toggle(false);

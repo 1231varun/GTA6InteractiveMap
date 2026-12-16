@@ -2,10 +2,10 @@ import { CATEGORIES, GROUPS, SOURCES, TOTALS, type GroupId } from '../../data/ca
 import { REGIONS } from '../../data/regions';
 import { EVERY_CHAPTER } from '../../application/guide';
 import { INTERIORS } from '../../domain/interiors';
-import { CATEGORIES as CATEGORY_IDS, IMPORT_SOURCE, type Category, type Pin } from '../../domain/pins';
+import { CATEGORIES as CATEGORY_IDS, IMPORT_SOURCE, kindKey, type Category, type Pin } from '../../domain/pins'; // prettier-ignore
 import type { Ui } from './context';
 import { $, each, esc, onClick } from './dom';
-import { badge, houseBadge } from './icons';
+import { badge, houseBadge, kindBadge } from './icons';
 import { bindRows, pinRow } from './pin-row';
 
 const OWN = 'My pins';
@@ -16,6 +16,8 @@ const number = (n: number) => n.toLocaleString('en-US');
 /** The side panel: filters, enterable buildings, the list and what 100% needs. */
 export class Panel {
   private region = '';
+  /** Categories whose kinds are unfolded. */
+  private readonly unfolded = new Set<Category>();
 
   constructor(private readonly ui: Ui) {
     $('#tabs').addEventListener('click', (e) => this.showTab((e.target as HTMLElement).dataset.tab));
@@ -60,19 +62,33 @@ export class Panel {
 
   private renderFilters(pins: Pin[]) {
     const { guide } = this.ui;
-    const { off, chapter, hideFound, story, labels } = guide.settings;
+    const { off, offKinds, chapter, hideFound, story, labels } = guide.settings;
     const totals = new Map<Category, { all: number; found: number }>();
+    const kinds = new Map<Category, Map<string, { name: string; n: number }>>();
     for (const pin of pins) {
       const t = totals.get(pin.cat) ?? { all: 0, found: 0 };
       t.all++;
       if (guide.isFound(pin)) t.found++;
       totals.set(pin.cat, t);
+      const some = kinds.get(pin.cat) ?? new Map<string, { name: string; n: number }>();
+      kinds.set(pin.cat, some);
+      const key = kindKey(pin);
+      const name = pin.cat === 'event' ? pin.name : (pin.label ?? CATEGORIES[pin.cat].one);
+      some.set(key, { name, n: (some.get(key)?.n ?? 0) + 1 });
     }
     const inGroup = (id: GroupId) =>
       CATEGORY_IDS.filter((c) => CATEGORIES[c].g === id && (c !== 'mine' || totals.has(c)));
     const row = (c: Category) => {
       const { all, found } = totals.get(c) ?? { all: 0, found: 0 };
-      return `<button class="cat" data-c="${c}" aria-pressed="${!off[c]}">${badge(c)}${CATEGORIES[c].name}<em>${found}/${all}</em></button>`;
+      const list = [...(kinds.get(c) ?? [])].sort((a, b) => b[1].n - a[1].n);
+      const main = `<button class="cat" data-c="${c}" aria-pressed="${!off[c]}">${badge(c)}${CATEGORIES[c].name}<em>${found}/${all}</em></button>`;
+      if (list.length < 2) return main;
+      const open = this.unfolded.has(c);
+      const inner = list.map(
+        ([key, { name, n }]) =>
+          `<button class="cat kind" data-kind="${esc(key)}" data-of="${c}" aria-pressed="${!off[c] && !offKinds[key]}">${kindBadge(c, name)}${esc(name)}<em>${n}</em></button>`,
+      );
+      return `<div class="catrow">${main}<button class="unfold" data-unfold="${c}" aria-expanded="${open}" aria-label="Kinds of ${esc(CATEGORIES[c].name.toLowerCase())}">›</button></div>${open ? `<div class="kinds">${inner.join('')}</div>` : ''}`;
     };
     const groups = GROUPS.map(({ id, name, color }) => {
       const some = inGroup(id).some((c) => !off[c]);
@@ -101,6 +117,15 @@ export class Panel {
     onClick(tab, '[data-c]', ({ dataset }) =>
       guide.toggleCategories([dataset.c as Category], !off[dataset.c!]),
     );
+    onClick(tab, '[data-unfold]', ({ dataset }) => {
+      const c = dataset.unfold as Category;
+      if (!this.unfolded.delete(c)) this.unfolded.add(c);
+      this.renderFilters(pins);
+    });
+    onClick(tab, '[data-kind]', ({ dataset }) => {
+      const c = dataset.of as Category;
+      guide.toggleKind(c, dataset.kind!, [...kinds.get(c)!.keys()]);
+    });
     onClick(tab, '[data-g]', ({ dataset }) => {
       const members = inGroup(dataset.g as GroupId);
       guide.toggleCategories(

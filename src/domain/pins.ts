@@ -11,6 +11,21 @@ export const CATEGORIES = [
 ] as const; // prettier-ignore
 export type Category = (typeof CATEGORIES)[number];
 
+/** A tutorial on YouTube. */
+export interface Video {
+  id: string;
+  title: string;
+  channel: string;
+  /** Second to start from. */
+  start?: number;
+}
+/** A second thing to do at the same place. */
+export interface Extra {
+  title: string;
+  description: string;
+  steps: string[];
+}
+
 export interface Pin {
   id: string;
   cat: Category;
@@ -21,10 +36,15 @@ export interface Pin {
   place: string;
   description: string;
   steps: string[];
+  /** Keys of the source list, or web addresses. */
   sources: string[];
   /** A more exact kind than the category, such as "Bar". */
   label?: string;
   need?: string;
+  reward?: string;
+  tips?: string[];
+  videos?: Video[];
+  extras?: Extra[];
   code?: string;
   clash?: string;
   /** Chapter it becomes available. */
@@ -44,6 +64,13 @@ export interface Pin {
   photos?: { label: string; url: string }[];
 }
 
+/** Names the exact kind a pin belongs to within its category. Every random event is a kind of its own. */
+export const kindKey = (pin: Pick<Pin, 'cat' | 'label' | 'name'>) =>
+  `${pin.cat}/${pin.cat === 'event' ? pin.name : (pin.label ?? '')}`;
+
+/** Whether there's anything to read about a pin besides its name. */
+export const hasDirections = (pin: Pin) => !pin.imported || !!pin.description || pin.steps.length > 0;
+
 /** Written by hand from published guides. */
 export type GuideEntry = Pin;
 
@@ -52,6 +79,31 @@ export interface MarkerNote {
   partOf: string;
   steps: string[];
   sources: string[];
+}
+
+/** What newer guides say about a pin. Anything given here takes the place of what the pin had. */
+export type Details = Partial<
+  Pick<Pin, 'name' | 'description' | 'steps' | 'need' | 'code' | 'reward' | 'tips' | 'clash' | 'videos' | 'extras' | 'story'> // prettier-ignore
+> & { sources: string[] };
+/** A pin of its own that no marker covers. Without a position it sits roughly in its area. */
+export interface Addition {
+  id: string;
+  cat: Category;
+  label?: string;
+  name: string;
+  game?: Vec2;
+  place?: string;
+}
+
+/** Everything written about the pins, kept apart from where they are. */
+export interface GuideBook {
+  notes?: Readonly<Record<string, MarkerNote>>;
+  details?: ReadonlyMap<string, Details>;
+  additions?: readonly Addition[];
+  labels?: Readonly<Record<string, string>>;
+  /** Written entries and the marker that shows the same thing. */
+  sameAs?: Readonly<Record<string, string>>;
+  moved?: Readonly<Record<string, { game: Vec2; place: string }>>;
 }
 
 type MarkerRow = [id: string, x: number, y: number, name: string | 0, low?: number, code?: string];
@@ -63,6 +115,13 @@ export interface MarkerFile {
 export const IMPORT_SOURCE = 'JR';
 const AT_SEA: ReadonlySet<string> = new Set(['dive', 'treasure', 'fish', 'flight']);
 
+/** Adds what newer guides say to a pin, and keeps what they don't mention. */
+export function applyDetails(pin: Pin, details?: Details): Pin {
+  if (!details) return pin;
+  const { sources, ...facts } = details;
+  return { ...pin, ...facts, sources: [...new Set([...pin.sources, ...sources])] };
+}
+
 /** Combines the written guide with imported marker positions. */
 export function buildPins(
   entries: readonly GuideEntry[],
@@ -70,7 +129,7 @@ export function buildPins(
   places: Places,
   landform: Land,
   projection: Projection,
-  notes: Readonly<Record<string, MarkerNote>> = {},
+  { notes = {}, details = new Map(), additions = [], labels = {}, sameAs = {}, moved = {} }: GuideBook = {},
 ): Pin[] {
   const towns = Object.entries(places).filter(([, p]) => p.tier > 1 && !p.water);
   const nearestPlace = (x: number, y: number) => {
@@ -83,23 +142,41 @@ export function buildPins(
     return best;
   };
   const settle = (at: Vec2, atSea: boolean): Vec2 => (atSea ? at : landform.ashore(at[0], at[1]));
+  const twins = new Set(Object.values(sameAs));
+  const twinAt = new Map<string, Vec2>();
+  for (const { m } of markers.groups) for (const [id, X, Y] of m) if (twins.has(id)) twinAt.set(id, [X, Y]);
 
   const guide = entries.map((entry): Pin => {
     const link = markers.links[entry.id];
-    const game = link ? ([link[0], link[1]] as Vec2) : undefined;
+    const move = moved[entry.id];
+    const game =
+      move?.game ?? twinAt.get(sameAs[entry.id]) ?? (link ? ([link[0], link[1]] as Vec2) : undefined);
     const [x, y] = settle(game ? projection.toMap(game) : [entry.x, entry.y], !!entry.underwater);
-    return { ...entry, x, y, game, approximate: game ? false : entry.approximate };
+    const approximate = game ? false : entry.approximate;
+    return { ...entry, x, y, game, approximate, label: entry.label ?? labels[entry.id], place: move?.place ?? entry.place }; // prettier-ignore
   });
   const imported = markers.groups.flatMap(({ c, l, m }) =>
-    m.map(([id, X, Y, name, low, code]): Pin => {
+    m.flatMap(([id, X, Y, name, low, code]): Pin[] => {
+      if (twins.has(id)) return [];
       const underwater = !!low || AT_SEA.has(c);
-      const [x, y] = settle(projection.toMap([X, Y]), underwater);
-      return {
-        id, cat: c as Category, name: name || l, label: l, description: name ? l : '', x, y, game: [X, Y],
-        underwater, code, place: nearestPlace(x, y), imported: true,
+      const game = moved[id]?.game ?? ([X, Y] as Vec2);
+      const [x, y] = settle(projection.toMap(game), underwater);
+      return [{
+        id, cat: c as Category, name: name || l, label: l, description: '', x, y, game,
+        underwater, code, place: moved[id]?.place ?? nearestPlace(x, y), imported: true,
         partOf: notes[id]?.partOf, steps: notes[id]?.steps ?? [], sources: [IMPORT_SOURCE, ...(notes[id]?.sources ?? [])],
-      }; // prettier-ignore
+      }]; // prettier-ignore
     }),
   );
-  return [...guide, ...imported];
+  // Several without a position share an area, so they spread out around its middle.
+  const crowd = new Map<string, number>();
+  const extra = additions.map(({ id, cat, label, name, game, place }): Pin => {
+    const middle = places[place ?? ''];
+    const n = (crowd.get(place ?? '') ?? 0) + (game ? 0 : 1);
+    crowd.set(place ?? '', n);
+    const spread: Vec2 = [(middle?.x ?? 0) + Math.cos(n * 2.4) * (4 + n * 1.2), (middle?.y ?? 0) + Math.sin(n * 2.4) * (4 + n * 1.2)]; // prettier-ignore
+    const [x, y] = settle(game ? projection.toMap(game) : spread, false);
+    return { id, cat, label, name, x, y, game, approximate: !game, place: place ?? nearestPlace(x, y), description: '', steps: [], sources: [] }; // prettier-ignore
+  });
+  return [...guide, ...imported, ...extra].map((pin) => applyDetails(pin, details.get(pin.id)));
 }

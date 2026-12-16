@@ -1,11 +1,9 @@
 import type { AlignmentPoint } from '../domain/alignment';
 import type { Survey } from '../domain/surveyed-land';
 import type { Vec2 } from '../domain/geometry';
-import type { Footprint } from '../domain/footprints';
 import type { SheetPlacement } from '../domain/frames';
 import type { Pin } from '../domain/pins';
 import type { Progress } from '../domain/progress';
-import type { Shade, TileAddress, TileSet } from '../domain/tiles';
 
 /* What the application needs from the outside world. Adapters implement these. */
 
@@ -24,6 +22,8 @@ export interface UserImage {
 export interface Settings {
   off: Record<string, boolean>;
   offIn: Record<string, boolean>;
+  /** Single kinds that are switched off inside a category that's on. */
+  offKinds: Record<string, boolean>;
   hideFound: boolean;
   story: boolean;
   labels: boolean;
@@ -32,15 +32,9 @@ export interface Settings {
   mode: ViewMode;
   style: MapStyle;
   inside: boolean;
-  /** '' for the drawn map, 'tiles:<id>' for a tile set, otherwise the id of a user image. */
+  /** '' for the drawn map, otherwise the id of a user image. */
   base: string;
-  /** The tile map to go back to after the app itself had to leave it. '' when there's none. */
-  returnTo: string;
   maps: UserImage[];
-  /** Show other people's additions on top of a tile set. */
-  patches: boolean;
-  /** Mute the tiles' colours so the pins stand out. */
-  soft: boolean;
   view: [number, number, number, string] | null;
 }
 
@@ -87,10 +81,9 @@ export interface PhotoPair {
   photos: { label: string; url: string }[];
 }
 
-/** Map tiles and photos stored on this computer. Empty when there are none. */
-export interface LocalMapLibrary {
-  load(): Promise<{ tileSets: TileSet[]; photos: PhotoPair[]; hasSurvey: boolean }>;
-  tileUrl(set: TileSet, tile: TileAddress, withPatches: boolean): string;
+/** Photos and measurements stored on this computer. Empty when there are none. */
+export interface LocalFiles {
+  load(): Promise<{ photos: PhotoPair[]; hasSurvey: boolean }>;
 }
 
 /** The measured land, when it's available. */
@@ -98,11 +91,6 @@ export interface SurveySource {
   load(): Promise<Survey | null>;
   /** One sharper picture of the ground, or null if it can't be had. */
   tile(level: string, key: string): Promise<Uint8Array | null>;
-}
-
-/** Finds the buildings drawn on a map tile. */
-export interface FootprintReader {
-  read(url: string, shade: Shade): Promise<Footprint[]>;
 }
 
 export interface CameraView {
@@ -176,10 +164,8 @@ export interface MapRenderer {
   setTime(time: TimeOfDay): void;
   setStyle(style: MapStyle): void;
   setFocus(on: boolean): void;
-  setSoft(on: boolean): void;
   showDrawn(): void;
   showImage(image: DecodedImage): SheetPlacement;
-  showTiles(set: TileSet, url: (tile: TileAddress) => string): void;
 
   start(beforeFrame: (seconds: number) => boolean, afterFrame: () => void): void;
 }

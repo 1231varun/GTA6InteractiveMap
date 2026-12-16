@@ -5,6 +5,7 @@ import type { RaisedBuilding } from '../../domain/survey-sites';
 import type { SurveyedLand } from '../../domain/surveyed-land';
 import { emptyDraft, raiseBuilding, type Draft, type RoofDeck } from './building-forms';
 import { BUILDING_FRAGMENT, BUILDING_VERTEX, PIECE, SHADOW_FRAGMENT, SHADOW_VERTEX } from './facades';
+import { keepOnCard } from './geometry-kit';
 import { ONCE, type Materials } from './materials';
 import { createRooftops } from './rooftops';
 import type { SharedUniforms } from './uniforms';
@@ -73,6 +74,7 @@ export function createSurveyCity(
     for (const [name, data] of Object.entries({ position, normal, look, foot })) geometry.setAttribute(name, new BufferAttribute(new Float32Array(data), 3)); // prettier-ignore
     geometry.setIndex(new BufferAttribute(new Uint32Array(index), 1));
     geometry.boundingSphere = new Sphere(new Vector3(x, 6, y), BLOCK * 0.75 + 12);
+    keepOnCard(geometry);
     const shadow = new Mesh(geometry, shade);
     shadow.renderOrder = 1;
     shadows.push(shadow);

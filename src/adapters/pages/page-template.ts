@@ -44,7 +44,7 @@ h1{font:800 clamp(38px,5.4vw,62px)/.98 var(--display);letter-spacing:.005em;text
 .map circle{transition:r .12s}.map a:hover circle{stroke:#0e0d1d}
 main{max-width:1120px;margin:auto;padding:8px 24px 64px}main>p,main>ul:not([class]){max-width:72ch}
 h2{font:800 33px/1.08 var(--display);letter-spacing:.01em;text-transform:uppercase;color:var(--cream);margin:46px 0 16px}h3{font-size:19px;line-height:1.3;margin:0}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(430px,100%),1fr));gap:16px}.cards.small{grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:13px}
+.cards{align-items:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(430px,100%),1fr));gap:16px}.cards.small{grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:13px}
 article{display:flex;flex-direction:column;padding:18px 20px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px}
 article.full{grid-column:1/-1}article:target{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}article p:last-child{margin-bottom:0}
 .cards.small h3 a{color:var(--text);text-decoration:none}.cards.small h3 a:hover{color:var(--accent)}.cards.small p{font-size:15.5px}
@@ -62,6 +62,9 @@ ul.names{columns:4 210px;gap:26px;margin:8px 0 16px;padding-left:18px;font-size:
 .table{overflow-x:auto;margin:4px 0 12px}table{border-collapse:collapse;width:100%;font-size:15.5px}th,td{text-align:left;padding:9px 16px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--soft);font-size:14px}td:first-child{min-width:130px}td b{color:var(--accent)}tr:target{background:var(--lift)}
 details{margin:0 0 10px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,monospace;color:var(--soft);background:var(--raise);padding:14px;border-radius:10px}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:14.5px}footer a{color:inherit}footer div{max-width:1120px;margin:auto;padding:22px 24px}footer p{max-width:80ch}
+.videos{list-style:none;margin:0 0 10px;padding:0;font-size:15px}.videos li{margin:0 0 5px}.videos a{text-decoration:none}.videos a:hover{text-decoration:underline}.videos span{color:var(--soft);font-size:13.5px}ul.tips{margin:0 0 12px;padding-left:20px;font-size:15.5px}
+.kind{margin:0 0 16px;padding:20px 22px 14px;background:var(--card);border:1px solid var(--line);border-radius:16px}.kind h3{font-size:21px;margin-bottom:8px}.kind ol{columns:2 340px;column-gap:44px}.kind ol li{break-inside:avoid}.kind p{max-width:78ch}
+.read header.top,.read nav.crumbs a:first-child,.read .in>div>p>a.to-map.main[href$="/"]{display:none}.read html,.read{scroll-padding-top:16px}.read .in{padding-top:20px}
 @media(max-width:820px){.in{grid-template-columns:minmax(0,1fr);gap:24px;padding:20px 18px 26px}.map{width:100%;height:auto;max-height:none}ul.jump{flex-wrap:nowrap;overflow-x:auto;margin:14px -18px 0;padding:0 18px 4px;scrollbar-width:none}ul.jump a{white-space:nowrap}main{padding:4px 18px 50px}h2{margin-top:36px;font-size:31px}}
 @media(max-width:520px){body{font-size:16px}header.top div{gap:13px;padding:9px 14px}header.top a{font-size:15px}header.top .brand{font-size:27px}header.top .open{padding:7px 11px}article{padding:15px 15px 14px}th,td{padding-right:11px}td:first-child{min-width:104px}}`.replace(
   /\n/g,
@@ -70,6 +73,12 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:14.5px}foote
 
 const json = (data: object) =>
   `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+
+/**
+ * Pages work without any script. Inside the map's own reading panel, this one hands links to the map over to it
+ * and keeps the rest from leaving the panel. It waits for the map to say hello, so it does nothing elsewhere.
+ */
+const IN_READER = `addEventListener('message',function(e){if(e.source!==parent||parent===window||e.data!=='afterglow:reader')return;document.documentElement.classList.add('read');var home=new URL(document.querySelector('.brand').getAttribute('href'),location.href).href;parent.postMessage({page:location.href.split('#')[0]},'*');if(window.reading)return;window.reading=1;addEventListener('click',function(c){var a=c.target.closest&&c.target.closest('a');if(!a||!a.href||c.metaKey||c.ctrlKey||c.shiftKey)return;var u=a.href.split('#');if(u[0]===home||u[0]===home+'index.html'){c.preventDefault();parent.postMessage({map:u[1]?'#'+u[1]:''},'*')}else if(a.href.indexOf(home)){a.target='_blank';a.rel='noopener'}else if(u[0]!==location.href.split('#')[0]){c.preventDefault();location.replace(a.href)}})})`;
 
 /** A plain page that needs no scripts, so every search engine and browser can read it. */
 export function renderPage({
@@ -135,6 +144,7 @@ ${body}
 </main>
 <footer><div><p>The facts here come from published fan guides and were last updated on ${new Date(`${SITE.updated}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}. We haven't checked them in the game ourselves.</p>
 <p>Afterglow is an unofficial fan project with no connection to Rockstar Games or Take-Two. Grand Theft Auto and its place and item names belong to their owners. <a href="${root}credits/">Credits and licences</a></p></div></footer>
+<script>${IN_READER}</script>
 </body>
 </html>
 `;

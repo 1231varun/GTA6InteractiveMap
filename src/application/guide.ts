@@ -1,7 +1,7 @@
 import { fitsFrame } from './positions';
 import type { Vec2 } from '../domain/geometry';
 import type { MapFrame } from '../domain/frames';
-import type { Category, Pin } from '../domain/pins';
+import { kindKey, type Category, type Pin } from '../domain/pins';
 import type { Places, Region } from '../domain/places';
 import {
   mergeProgress,
@@ -24,6 +24,7 @@ const QUIET: Category[] = ['event', 'flight', 'store', 'food', 'shop', 'garage',
 export const defaultSettings = (): Settings => ({
   off: Object.fromEntries(QUIET.map((c) => [c, true])),
   offIn: {},
+  offKinds: {},
   hideFound: false,
   story: false,
   labels: true,
@@ -33,10 +34,7 @@ export const defaultSettings = (): Settings => ({
   style: 'scenic',
   inside: false,
   base: '',
-  returnTo: '',
   maps: [],
-  patches: false,
-  soft: true,
   view: null,
 });
 
@@ -118,8 +116,8 @@ export class Guide {
   }
   isShown(pin: Pin) {
     if (this.only) return this.only.categories.includes(pin.cat) && !this.isAhead(pin);
-    const { inside, off, offIn, hideFound } = this.settings;
-    const wanted = inside ? !!pin.interior && !offIn[pin.interior] : !off[pin.cat];
+    const { inside, off, offIn, offKinds, hideFound } = this.settings;
+    const wanted = inside ? !!pin.interior && !offIn[pin.interior] : !off[pin.cat] && !offKinds[kindKey(pin)];
     return wanted && !(hideFound && this.isFound(pin)) && !this.isAhead(pin);
   }
   /** Whether the pin only sits roughly in the right area on the current map. */
@@ -257,8 +255,23 @@ export class Guide {
   }
   toggleCategories(categories: readonly Category[], hidden: boolean) {
     this.only = null;
-    for (const c of categories) this.settings.off[c] = hidden;
+    for (const c of categories) {
+      this.settings.off[c] = hidden;
+      // Switching a whole category on brings back all of it.
+      if (!hidden) for (const kind of Object.keys(this.settings.offKinds)) if (kind.startsWith(`${c}/`)) delete this.settings.offKinds[kind]; // prettier-ignore
+    }
     this.set({});
+  }
+  /** Switches one kind on or off. From a hidden category, only the chosen kind comes back. */
+  toggleKind(category: Category, kind: string, all: readonly string[]) {
+    this.only = null;
+    const { off, offKinds } = this.settings;
+    if (off[category]) {
+      off[category] = false;
+      for (const k of all) offKinds[k] = k !== kind;
+    } else offKinds[kind] = !offKinds[kind];
+    if (all.every((k) => offKinds[k])) this.toggleCategories([category], true);
+    else this.set({});
   }
   toggleInterior(kind: string) {
     this.only = null;

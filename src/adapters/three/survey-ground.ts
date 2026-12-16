@@ -4,7 +4,7 @@ import {
 import type { SurveySource } from '../../application/ports';
 import { COVER, COVER_LAYERS, EDGE_STEP, SHORE_STEP, SURFACE_LAYERS, TILE } from '../../domain/survey-format';
 import type { SurveyedLand } from '../../domain/surveyed-land';
-import { FOG, GROUND_VERTEX, NOISE, SKY, WATER, WAVES } from './shaders';
+import { FOG, GROUND_VERTEX, NOISE, SKY, TARMAC, WATER, WAVES } from './shaders';
 import type { SharedUniforms } from './uniforms';
 
 /** Each sharper picture follows the camera as a square of 8 by 8 tiles. */
@@ -155,8 +155,33 @@ void surfaceAt(vec2 p, vec2 uv, out vec4 a, out vec4 b){ vec2 t;
 float band(float v,float w,float a){ return 1.-smoothstep(w-a,w+a,abs(v)); }
 float over(float v,float a){ return smoothstep(-a,a,v); }`;
 
+/**
+ * The towns as they look from high up at night: strings of lamps along the streets, thousands of windows, and
+ * the glow above them that spills over the water. Street lamps and windows of their own take over close by.
+ */
+const CITY_LIGHTS = /* glsl */ `
+vec3 lampColour(float h, float lively){ vec3 c=mix(vec3(1.,.62,.27),vec3(1.,.83,.56),smoothstep(.2,.62,h)); c=mix(c,vec3(.78,.88,1.),step(.82,h));
+  vec3 neon=h<.94?vec3(1.,.3,.62):h<.97?vec3(.25,.9,1.):vec3(.68,.4,1.); return mix(c,neon,step(.9,h)*lively); }
+// one layer of points, each fixed to its own spot on the ground
+vec3 points(vec2 p, float s, float density, float lively){ vec2 q=p/s, id=floor(q); vec3 sum=vec3(0.);
+  float a=h21(id+.37), b=h21(id.yx*1.31+4.1), c=h21(id*.73+19.7); vec2 at=vec2(.25)+.5*vec2(a,b); float r=length(fract(q)-at);
+  float lit=step(1.-density,c), power=.25+.75*pow(h21(id*1.9+2.),3.); sum+=lampColour(fract(c*57.),lively)*lit*power*(smoothstep(.34,.0,r)+.25*smoothstep(.5,.0,r)); return sum; }
+vec3 cityLights(vec2 p, vec2 uv, float px, float road, float hwy, vec4 cover, float isWater){
+  float night=pow(uNight,1.4), far=smoothstep(.1,.36,px); if(night<.01||far<.01) return vec3(0.);
+  float town=cover.b, tall=cover.a, around=texture2D(uCoverA,uv,2.6).b, dome=texture2D(uCoverA,uv,4.6).b, beach=texture2D(uCoverB,uv,2.5).b;
+  float onStreet=smoothstep(-px*1.1-.1,.05,road), onHighway=smoothstep(-px*.4,.3,hwy);
+  // runways are paved and wide, with no street lamps on them
+  onStreet*=1.-smoothstep(1.,1.7,road);
+  float density=clamp(town*(.12+.7*onStreet)+tall*.55+onHighway*.5,0.,.94)*(1.-isWater*(1.-onHighway)); float lively=clamp(tall*1.6+beach*2.,0.,1.);
+  // the points keep their size on screen: one grid fades into the next as you zoom
+  float level=log2(max(px,.04)/.04), k=floor(level), f=fract(level), s=.04*exp2(k)*3.1;
+  vec3 sum=points(p,s,density,lively)*(1.-f)+points(p,s*2.,density,lively)*f; sum*=1.75+1.5*smoothstep(.15,.5,tall);
+  sum+=vec3(1.,.63,.24)*onHighway*(.5+.5*vn(p*1.1))*.72+vec3(1.,.66,.34)*onStreet*town*.26;
+  sum+=vec3(1.,.52,.28)*(around*around*.17+dome*.09)+vec3(.95,.3,.62)*lively*around*.12;
+  return sum*night*far; }`;
+
 const SCENIC = (scale: number) => /* glsl */ `
-uniform float uD,uRise; varying vec3 vP; varying vec3 vNn; ${NOISE} ${WAVES} ${FOG} ${SKY} ${WATER} ${SURFACE(scale)}
+uniform float uD,uRise; varying vec3 vP; varying vec3 vNn; ${NOISE} ${WAVES} ${FOG} ${SKY} ${WATER} ${TARMAC} ${SURFACE(scale)} ${CITY_LIGHTS}
 void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B);
   bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
@@ -170,8 +195,10 @@ void main(){
   float wild=1.-smoothstep(-.1,.15,max(paved,road)), tiny=1.-smoothstep(.006,.03,px);
   vec3 r1=vnd(p*4.1+n2*2.), r2=vnd(mat2(.8,.6,-.6,.8)*p*11.); vec2 rough=(r1.yz*.07+r2.yz*.06*tiny)*near+vnd(p*.5).yz*.05; N=normalize(N+vec3(-rough.x,0.,-rough.y)*wild);
   #endif
-  vec3 L=c_amb*(.72+.2*N.y)+c_sun*max(0.,dot(N,uDir))*.74; L*=1.-cloud;
-  vec3 asph=c_asph*(.93+.12*vn(p*13.)*near), light=mix(c_road*.9,c_asph*1.25,.22);
+  vec3 L=c_amb*(.72+.2*N.y)+c_sun*max(0.,dot(N,uDir))*.74; // slopes that face the sun stand out, so the hills can be read from far away
+  L*=1.+clamp(dot(normalize(vNn).xz,normalize(uDir.xz))*1.25,-.4,.34)*(1.-uNight*.5); L*=1.-cloud;
+  // roads: pale from afar, so the network reads at a glance, and real tarmac closer in
+  float close=1.-smoothstep(.09,.34,px); vec3 asph=tarmac(p,px), light=farRoad();
   // sea, rivers, lakes and pools: how deep comes from how dark the survey saw the water
   float sea=smoothstep(.02,.95,cb.a)*30.; float deep=mix(min(-d*1.1,3.4),max(3.4,sea),smoothstep(1.6,4.2,-d)); 
   // a harbour wall drops straight into deep water, with no beach and no surf
@@ -194,7 +221,11 @@ void main(){
     vec2 q=mat2(.96,.28,-.28,.96)*p, id=floor(q/vec2(7.2,4.6)), m=fract(q/vec2(7.2,4.6)); float kind=h21(id+3.7), rows=(.5+.5*sin((kind>.5?q.x:q.y)*17.))*(1.-smoothstep(.05,.2,px));
     vec3 crop=kind<.3?c_farm:kind<.55?mix(c_farm,c_grass,.6):kind<.75?mix(c_grass,c_forest,.4):mix(c_rock,c_farm,.35)*.88; crop*=(.92+.16*h21(id*1.7))*(1.-.18*rows);
     float hedge=1.-smoothstep(.0,.05,min(min(m.x,1.-m.x)*1.5,min(m.y,1.-m.y))); crop=mix(crop,c_forest*.95,hedge*.6*(1.-smoothstep(.4,1.2,px))); g=mix(g,crop,smoothstep(.35,.6,ca.g));
-    g=mix(g,c_rock*(.9+.2*n2),smoothstep(.2,.5,1.-N.y+n2*.15-.05)*smoothstep(9.,22.,vP.y));
+    // high ground is bare stone: pale slabs with dark streaks where the rain runs down, and scrub in the cracks
+    float steep=1.-normalize(vNn).y, bare=smoothstep(6.4,10.5,vP.y+(n2-.5)*3.5)*(1.-smoothstep(.25,.6,ca.r)), cliff=smoothstep(.07,.17,steep)*smoothstep(3.,7.,vP.y);
+    vec2 grain=mat2(.83,.56,-.56,.83)*p; float bands=fb(vec2(grain.x*.22,grain.y*1.1+n*2.)), cracks=fb(vec2(grain.x*.5+8.,grain.y*2.6+n2*1.5)), fine=1.-smoothstep(.12,.5,px);
+    vec3 stone=mix(vec3(.47,.46,.45),vec3(.68,.65,.61),smoothstep(.32,.7,bands*.65+n*.35)); stone*=1.-.3*smoothstep(.56,.72,cracks)*(.35+.65*fine); stone*=.93+.14*vn(p*7.)*near;
+    float scrub=smoothstep(.54,.62,fb(p*.34+31.))*(1.-smoothstep(.1,.2,steep)); g=mix(g,mix(stone,mix(c_grass,c_forest,.55)*.92,scrub*.85),max(bare,cliff*(1.-ca.r*.6)));
     // shores: sand where the survey saw sand, a damp edge elsewhere
     g=mix(g,c_sand*(.94+.1*n2)*(1.+.025*sin(p.x*1.3+p.y*2.9+n*14.)*near),over(sand+(n3-.5)*.03,max(aa,.04)));
     g=mix(g,mix(c_sand,c_wet,.5),(1.-smoothstep(.0,.16,d))*.55*(1.-over(paved,aa)));
@@ -203,24 +234,26 @@ void main(){
     float town=over(paved,aa); vec3 grey=vec3(dot(c_city,vec3(.35,.45,.2))); vec3 slab=mix(mix(c_city,grey,.42),c_asph,.16)*(.95+.08*n2); slab*=1.-.05*step(.93,max(fract(p.x*2.2),fract(p.y*2.2)))*near; g=mix(g,slab,town);
     g*=1.-.34*(1.-smoothstep(.0,.16,-house))*step(house,aa)*(1.-smoothstep(.2,.6,px)); g=mix(g,slab*.8,over(house,aa)*.25);
     // grass along the kerb and in the yards, everywhere but the densest streets
-    float dense=smoothstep(.34,.62,ca.a), patchy=fb(p*.85+50.), yard=smoothstep(.53,.56,patchy)*step(road,-.2)*step(house,-.07)*step(lane,-.06);
+    float built=texture2D(uCoverA,uv,3.4).a, dense=max(smoothstep(.34,.62,ca.a),1.-smoothstep(.1,.17,built)), patchy=fb(p*.85+50.), yard=smoothstep(.53,.56,patchy)*step(road,-.2)*step(house,-.07)*step(lane,-.06);
     float verge=band(road+.125,.055,max(.02,px*.6))*smoothstep(.36,.46,vn(p*1.7+8.))*step(house,-.05)*step(lane,-.03); vec3 lawn=mix(c_grass,c_forest,.22)*(.9+.2*n3);
     g=mix(g,lawn,clamp(max(yard*.92,verge)*town*(1.-dense)*step(deck,0.),0.,1.)*(1.-smoothstep(.5,1.4,px)*.6));
     float line=over(road,aa+px*.15), isHwy=over(hwy+px*.5,aa+px*.35);
-    g=mix(g,mix(c_road,c_city,.35),band(road+.035,.03,max(.008,px*.4))*town*near*.8);
+    // a kerb in town, with the gutter's shadow inside it, and a gravel shoulder in the country
+    g=mix(g,mix(c_rock,c_sand,.4)*(.86+.28*vn(p*37.)*near),over(road+.07+.05*(n3-.5),max(aa,.035))*(1.-town)*.6*(1.-smoothstep(.1,.4,px)));
+    g=mix(g,mix(c_road,c_city,.3),band(road+.022,.02,max(.006,px*.4))*town*(1.-smoothstep(.05,.2,px))*.9);
     // driveways and car parks: pale concrete in slabs, with no markings
     vec3 drive=mix(mix(c_city,grey,.5),c_road,.3)*(.94+.07*n2); drive*=1.-.06*step(.95,max(fract(p.x*5.5),fract(p.y*5.5)))*near; g=mix(g,drive,over(lane,aa)*(1.-over(road,aa)));
-    // roads: pale from afar, tarmac with markings up close
-    vec3 street=mix(light,asph,near); g=mix(g,street,line);
-    vec3 wide=mix(c_hw,mix(asph,c_hw,.06),smoothstep(0.,.8,near)); g=mix(g,g*.6,over(hwy+.05+px*.8,aa+px*.5)*(1.-isHwy)*.6); g=mix(g,wide,isHwy);
-    vec3 paint=c_road*mix(1.,.6,uNight); float fine=1.-smoothstep(.012,.05,px);
-    g=mix(g,paint,band(hwy-.07,.008,max(.004,px*.5))*fine*.85);
+    asph*=1.-.22*band(road-.012,.014,max(.006,px*.5))*town*near;
+    vec3 street=mix(light,asph,close); g=mix(g,street,line);
+    vec3 wide=mix(c_hw,asph,smoothstep(0.,.85,close)); g=mix(g,g*.6,over(hwy+.05+px*.8,aa+px*.5)*(1.-isHwy)*.6); g=mix(g,wide,isHwy);
     float ballast=over(rail-.01,aa)*(1.-line); g=mix(g,mix(c_rock,c_asph,.5)*(.88+.2*vn(p*31.)*near),ballast*.92);
     g*=mix(L*1.12,vec3(dot(L,vec3(.33)))*1.2,max(line,isHwy)*.4);
     g+=c_hw*uNight*(town*.03+line*.05*far+isHwy*mix(.02,.14,far)+(1.-smoothstep(.0,1.4,-hwy))*.03); g*=1.-.25*uNight*near*max(line,isHwy);
     g=mix(g,vec3(dot(g,vec3(.35,.5,.15)))*vec3(.9,.94,1.02),uFocus*.3);
     col=mix(col,g,smoothstep(-aa,aa,d));
   }
+  float high=smoothstep(.1,.36,px)*uNight; col*=1.-.5*high; col=mix(col,vec3(dot(col,vec3(.3,.5,.2)))*vec3(.9,.95,1.25),high*.35);
+  if(!outside) col+=cityLights(p,uv,px,road,hwy,ca,1.-smoothstep(-aa,aa,d));
   gl_FragColor=vec4(haze(col,vP),1.);
 }`;
 

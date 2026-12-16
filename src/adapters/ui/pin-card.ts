@@ -1,15 +1,28 @@
-import { CATEGORIES, SOURCES } from '../../data/catalogue';
+import { CATEGORIES } from '../../data/catalogue';
+import { kindGuide, type KindGuide } from '../../data/details';
+import { lookUps, sourceLinks } from '../../data/sites';
 import { INTERIORS, type InteriorKind } from '../../domain/interiors';
-import { IMPORT_SOURCE, type Pin } from '../../domain/pins';
+import { IMPORT_SOURCE, type Pin, type Video } from '../../domain/pins';
 import { closeButton } from './card-shell';
 import type { Ui } from './context';
 import { $, each, esc, onClick } from './dom';
 import { guideButton, guideFor } from './guide-links';
-import { badge } from './icons';
-import { bindRows, pinRow, titleOf } from './pin-row';
+import { pinBadge, playIcon } from './icons';
+import { bindRows, kindOf, pinRow, titleOf } from './pin-row';
 
+const MOST_VIDEOS = 3;
+/** Somewhere to go, rather than something to take. */
+const isPlace = ({ cat }: Pin) =>
+  ['places', 'town'].includes(CATEGORIES[cat].g) ||
+  ['fun', 'race', 'game', 'event', 'jump', 'flight'].includes(cat);
 const box = (title: string, text: string, kind = '') =>
   `<div class="box ${kind}"><strong>${title}</strong>${esc(text)}</div>`;
+const steps = (title: string, list: readonly string[]) =>
+  list.length ? `<h3>${title}</h3><ol>${list.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : '';
+const tips = (list: readonly string[] = []) =>
+  list.length ? `<h3>Tips</h3><ul class="tips">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+const outside = (url: string, text: string) =>
+  `<a href="${esc(url)}" target="_blank" rel="noreferrer">${text}</a>`;
 
 function photos({ photos: list }: Pin) {
   if (!list?.length) return '';
@@ -19,22 +32,45 @@ function photos({ photos: list }: Pin) {
   return `<div class="photos"><div class="seg" role="group" aria-label="Photo">${buttons}</div><img src="${esc(list[0].url)}" alt="${esc(list[0].label)}"></div>`;
 }
 
-function sources(pin: Pin) {
-  const keys = [
-    ...pin.sources,
-    ...(pin.game && !pin.approximate && !pin.imported && pin.cat !== 'mine' && !pin.photos
-      ? [IMPORT_SOURCE]
-      : []),
-  ];
-  if (!keys.length) return '';
-  const count = pin.sources.length;
-  const trust = pin.imported
-    ? ''
-    : `<span>${count > 1 ? `${count} guides list this` : 'Only one guide lists this'}</span>`;
-  const links = keys.map(
-    (k) => `<a href="${SOURCES[k][1]}" target="_blank" rel="noreferrer">${esc(SOURCES[k][0])}</a>`,
-  );
-  return `<h3>Sources</h3><div class="src">${trust}${links.join('')}</div>`;
+/** The explanation that fits best: for this very event or race, then for its kind. */
+const aboutKind = (pin: Pin) =>
+  pin.cat === 'mine' || pin.photos ? null : kindGuide(pin.cat === 'event' || pin.cat === 'race' ? pin.name : undefined, pin.label, CATEGORIES[pin.cat].one); // prettier-ignore
+
+/** How this kind of thing works in general. Closed when the pin has directions of its own. */
+function kindSection(pin: Pin, about: KindGuide | null) {
+  if (!about) return '';
+  const isOnlyGuide = !pin.steps.length;
+  const inner = [
+    about.what && about.what !== pin.description && `<p>${esc(about.what)}</p>`,
+    steps('How it works', about.how),
+    about.reward && !pin.reward && box('What you get', about.reward, 'reward'),
+    about.need && !pin.need && box('What you need', about.need),
+    tips(about.tips),
+    about.clash && box('Guides disagree', about.clash, 'clash'),
+  ].filter(Boolean).join(''); // prettier-ignore
+  return isOnlyGuide
+    ? inner
+    : `<details class="about"><summary>How it works: ${esc(kindOf(pin).toLowerCase())}</summary>${inner}</details>`;
+}
+
+function watch(pin: Pin, about: KindGuide | null) {
+  const own = pin.videos ?? [];
+  const list = [...own, ...(about?.videos ?? []).filter((v) => !own.some((o) => o.id === v.id))];
+  if (!list.length) return '';
+  const row = ({ id, title, channel, start }: Video) =>
+    `<a class="video" href="https://www.youtube.com/watch?v=${esc(id)}${start ? `&amp;t=${start}s` : ''}" target="_blank" rel="noreferrer">${playIcon}<span>${esc(title)}<small>${esc(channel)} on YouTube${start ? `, from ${Math.floor(start / 60)}:${String(start % 60).padStart(2, '0')}` : ''}</small></span></a>`;
+  return `<h3>Watch how it's done</h3>${list.slice(0, MOST_VIDEOS).map(row).join('')}`;
+}
+
+function sources(pin: Pin, about: KindGuide | null) {
+  const usesMarkers = pin.game && !pin.approximate && !pin.imported && !pin.photos;
+  const links = sourceLinks([...(usesMarkers ? [IMPORT_SOURCE] : []), ...pin.sources]);
+  const more = sourceLinks(about?.sources ?? []).filter((s) => !links.some((l) => l.name === s.name));
+  const guides = links.filter((l) => !l.name.includes('jeanropke')).length;
+  const trust = guides ? `<span>${guides > 1 ? `${guides} guides cover this` : 'Only one guide covers this'}</span>` : ''; // prettier-ignore
+  const list = (title: string, all: typeof links) =>
+    all.length ? `<h3>${title}</h3><div class="src">${all.map((l) => outside(l.url, esc(l.name))).join('')}</div>` : ''; // prettier-ignore
+  return `${list('Sources', links).replace('<div class="src">', `<div class="src">${trust}`)}${list('More on how it works', more)}${list('Look it up', lookUps(pin.name))}`;
 }
 
 function body(ui: Ui, pin: Pin) {
@@ -47,22 +83,28 @@ function body(ui: Ui, pin: Pin) {
     .slice(0, 3);
   const found = guide.isFound(pin);
   const isOwn = pin.cat === 'mine';
+  const about = aboutKind(pin);
+  const isBare = pin.imported && !pin.description && !pin.steps.length;
   return [
     pin.description && `<p>${esc(pin.description)}</p>`,
     guideButton(guideFor(pin)),
     pin.interior &&
       `<p class="in" style="--c:${INTERIORS[pin.interior as InteriorKind].color}">You can go inside</p>`,
     photos(pin),
-    pin.imported &&
-      !pin.steps.length &&
+    isBare &&
+      !about &&
       '<p class="note" style="margin-top:8px">Position only. There are no written steps for this one yet.</p>',
-    pin.steps.length &&
-      `<h3>How to get it</h3><ol>${pin.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`,
+    steps(isPlace(pin) ? 'What to do here' : 'How to get it', pin.steps),
+    pin.reward && box('What you get', pin.reward, 'reward'),
     pin.need && box('Before you go', pin.need),
     pin.code && '<div class="box code"><strong>Code</strong><button data-a="code">Show code</button></div>',
+    tips(pin.tips),
     pin.clash && box('Guides disagree', pin.clash, 'clash'),
+    pin.extras?.map((e) => `<h3>${esc(e.title)}</h3><p>${esc(e.description)}</p><ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`).join(''), // prettier-ignore
+    kindSection(pin, about),
     guide.isRough(pin) &&
       box('Rough position', 'Only the area is known. Once you find it, move the pin to the right spot.'),
+    watch(pin, about),
     `<div class="act">
       <button class="main" data-a="found" aria-pressed="${found}">${found ? 'Found. Undo' : 'Mark as found'}</button>
       <button data-a="move">Move pin</button>
@@ -71,7 +113,7 @@ function body(ui: Ui, pin: Pin) {
     </div>
     <h3>My notes</h3><textarea data-a="note" aria-label="My notes" placeholder="Anything worth remembering">${esc(guide.noteFor(pin))}</textarea>`,
     near.length && `<h3>Close by</h3>${near.map(({ q }) => pinRow(ui, q, false)).join('')}`,
-    !isOwn && sources(pin),
+    !isOwn && sources(pin, about),
   ]
     .filter(Boolean)
     .join('');
@@ -88,7 +130,7 @@ export function showPinCard(ui: Ui, pin: Pin, keepScroll = false) {
   const reveal =
     '<p>This entry gives away part of the story.</p><div class="act"><button class="main" data-a="reveal">Show story spoilers</button></div>';
   card.show(
-    `<div class="top">${badge(pin.cat)}<span>${CATEGORIES[pin.cat].one}<br>${esc(guide.placeName(pin))}${pin.chapter ? `, from Chapter ${pin.chapter}` : ''}</span>${closeButton}</div>
+    `<div class="top">${pinBadge(pin)}<span>${esc(kindOf(pin))}<br>${esc(guide.placeName(pin))}${pin.chapter ? `, from Chapter ${pin.chapter}` : ''}</span>${closeButton}</div>
      ${heading}${masked ? reveal : body(ui, pin)}`,
     {
       close: () => actions.closeCard(),

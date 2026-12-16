@@ -19,6 +19,17 @@ export const KIND = {
 } as const;
 export type Kind = (typeof KIND)[keyof typeof KIND];
 
+/** How light each kind of ground is drawn where it's level: red, green and blue added up. */
+export const LEVEL_LIGHT: Partial<Record<Kind, number>> = {
+  [KIND.grass]: 400,
+  [KIND.park]: 327,
+  [KIND.forest]: 355,
+  [KIND.marsh]: 388,
+  [KIND.sand]: 526,
+  [KIND.paved]: 502,
+  [KIND.road]: 640,
+};
+
 /** Larger buildings are a deeper blue, however the light falls on their roofs. */
 export const isLargeShade = (blue: number, light: number) => blue / light > 0.33;
 

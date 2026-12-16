@@ -1,5 +1,7 @@
 import { IMPORT_SOURCE } from '../domain/pins';
 import { SOURCES } from './catalogue';
+import { ALL_SOURCES } from './details';
+import { siteName } from './sites';
 
 export interface Credit {
   name: string;
@@ -34,16 +36,37 @@ export const CREDITS: Credit[] = [
     terms: "The site allows its collected data to be reused, subject to the rights of the game's owners.",
   },
   {
+    name: 'Open GTA 6 Map',
+    url: 'https://github.com/fbritoferreira/gta6',
+    by: 'fbritoferreira and contributors',
+    use: 'Positions of about 100 safes, containers and named guns, and facts about many more. Positions are rounded to the metre, and the text is rewritten in our own words.',
+    terms:
+      'Map data from Open GTA 6 Map (fbritoferreira), CC BY 4.0: https://creativecommons.org/licenses/by/4.0/',
+  },
+  {
+    name: 'GTA VI Landmarks Data',
+    url: 'https://map.gtadb.org/',
+    by: 'GTADB',
+    use: 'Positions of towers, lighthouses, stadiums, airfields, fire stations and dealers. Positions are rounded to the metre, and the text is our own.',
+    terms: 'CC BY 4.0: https://creativecommons.org/licenses/by/4.0/',
+  },
+  {
     name: 'gta6map',
     url: 'https://github.com/gta6map/gta6map.github.io',
     by: 'the gta6map contributors',
-    use: 'The tile format for optional local maps, and the idea for the small, steady pins.',
+    use: 'The idea for the small, steady pins.',
     terms: 'Released by its contributors as public domain.',
   },
 ];
 
-/** Everyone whose published guides the written entries are based on. */
-export const GUIDE_SOURCES = Object.entries(SOURCES)
-  .filter(([key]) => key !== IMPORT_SOURCE)
-  .map(([, [name, url]]) => ({ name, url }))
+/** Everyone whose published guides the entries are based on, one link for each site. */
+export const GUIDE_SOURCES = [
+  ...new Map(
+    [...Object.values(SOURCES).map(([, url]) => url), ...ALL_SOURCES].map((url) => [
+      siteName(url),
+      { name: siteName(url), url: new URL('/', url).href },
+    ]),
+  ).values(),
+]
+  .filter(({ name }) => !name.includes('jeanropke'))
   .sort((a, b) => a.name.localeCompare(b.name));

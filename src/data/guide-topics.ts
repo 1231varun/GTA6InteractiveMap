@@ -14,7 +14,7 @@ export interface GuideTopic {
   how?: string[];
 }
 
-/** One guide page each. Only categories with written entries get a page: a list of names helps nobody. */
+/** One guide page each, so every category on the map has somewhere to read about it. */
 export const GUIDE_TOPICS: GuideTopic[] = [
   {
     slug: 'named-guns',
@@ -185,6 +185,177 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     heading: 'GTA 6 activity and stunt locations',
     intro:
       'Things to do between jobs, from shooting ranges and stunt jumps to the quiet spots where you can meditate.',
+  },
+  {
+    slug: 'random-events',
+    categories: ['event'],
+    name: 'Random events',
+    title: () => 'GTA 6 random events: every encounter and what you get',
+    heading: 'GTA 6 random events',
+    intro:
+      'Strangers, holdups and ambushes you run into on the road. Here is what happens in each one, what your choices lead to, and where they can start.',
+  },
+  {
+    slug: 'mod-shops-and-garages',
+    categories: ['garage'],
+    name: 'Fuel, repairs and mods',
+    title: () => "GTA 6 mod shops, Pay 'n' Spray, gas and EV chargers",
+    heading: "GTA 6 mod shops, Pay 'n' Spray and fuel",
+    intro:
+      'Where to tune a car, lose the police with a respray, fill up, charge or rent. Each kind is explained first, with what it does and what it costs.',
+  },
+  {
+    slug: 'clothes-hair-and-shops',
+    categories: ['shop'],
+    name: 'Clothes, hair and shops',
+    title: () => 'GTA 6 clothes shops, barbers, tattoos and car dealers',
+    heading: 'GTA 6 clothes shops, barbers and dealers',
+    intro:
+      'Street clothes, sportswear, shoes, suits, souvenirs and thrift stores, plus barbers, salons, tattoo parlors and car dealers. Find out what each one sells.',
+  },
+  {
+    slug: 'stores-to-rob',
+    categories: ['store'],
+    name: 'Stores to rob',
+    title: () => 'GTA 6 store robberies: shops, fast food and liquor',
+    heading: 'GTA 6 stores you can rob',
+    intro:
+      'Convenience stores, fast food places and liquor stores with a till and often a safe in the back. See how a holdup works and what players got away with.',
+  },
+  {
+    slug: 'scoop-containers',
+    categories: ['scoop'],
+    name: 'SCOOP containers',
+    title: () => 'GTA 6 SCOOP container locations and what is inside',
+    heading: 'GTA 6 SCOOP container locations',
+    intro:
+      'Locked shipping containers with guns, drugs or goods inside. This page covers how to open one, what players found, and where they all stand.',
+  },
+  {
+    slug: 'easter-eggs',
+    categories: ['egg'],
+    name: 'Easter eggs and mysteries',
+    title: () => 'GTA 6 easter eggs, ghosts, UFO and mysteries solved',
+    heading: 'GTA 6 easter eggs and mysteries',
+    intro:
+      'The ghost ship, the UFO, the Vice City portal, the presidential bunkers and dozens of smaller jokes, with the steps and codes that solve them.',
+  },
+  {
+    slug: 'luxury-watches',
+    categories: ['watch'],
+    name: 'Luxury watches',
+    title: () => 'GTA 6 luxury watch locations: all 39 on one map',
+    heading: 'GTA 6 luxury watch locations',
+    intro:
+      'Every watch to find in a drawer, on a nightstand or in a safe, with the house, the floor and the room. Ten of them already unlock a cheat.',
+  },
+  {
+    slug: 'street-art',
+    categories: ['art'],
+    name: 'Street art and murals',
+    title: () => 'GTA 6 Ahol street art and 1010 mural locations',
+    heading: 'GTA 6 street art and mural locations',
+    intro:
+      'All 112 pieces by Ahol Sniffs Glue and the five 1010 murals, street by street. Finishing either set gets you a car of its own.',
+  },
+  {
+    slug: 'stunt-and-base-jumps',
+    categories: ['jump'],
+    name: 'Stunt and BASE jumps',
+    title: () => 'GTA 6 stunt jumps and BASE jumps: all locations',
+    heading: 'GTA 6 stunt jump and BASE jump locations',
+    intro:
+      'All 130 stunt jumps and 25 BASE jumps, with the direction to take off in, the speed or vehicle that helps, and the extra challenge each one sets.',
+  },
+  {
+    slug: 'flight-stunts',
+    categories: ['flight'],
+    name: 'Flight stunts',
+    title: () => 'GTA 6 knife flights and under the bridge locations',
+    heading: 'GTA 6 knife flights and bridges to fly under',
+    intro:
+      'The 40 gaps to fly through on your side and the 202 bridges to fly under. Read how each one counts, which plane to take and what you get for them all.',
+  },
+  {
+    slug: 'races',
+    categories: ['race'],
+    name: 'Races',
+    title: () => 'GTA 6 races: every series, vehicle class and prize',
+    heading: 'GTA 6 race locations and prizes',
+    intro:
+      'Street, superbike, dirt, oval and drone races, with the class each one wants, how many laps it runs and what winning pays.',
+  },
+  {
+    slug: 'sports-and-games',
+    categories: ['game'],
+    name: 'Sports and games',
+    title: () => 'GTA 6 golf, basketball, pool and arcade locations',
+    heading: 'GTA 6 sports and minigame locations',
+    intro:
+      'Basketball hoops, pool tables, arcade machines, golf and mini golf: where they are, how to play and what each one counts towards.',
+  },
+  {
+    slug: 'fishing-spots',
+    categories: ['fish'],
+    name: 'Fishing spots',
+    title: () => 'GTA 6 fishing spots: where to catch every fish',
+    heading: 'GTA 6 fishing spots',
+    intro:
+      'All 35 hotspots and the fish that bites at each one, with the rod and bait to bring and where to get them in the first place.',
+  },
+  {
+    slug: 'landmarks-and-nightlife',
+    categories: ['sight'],
+    name: 'Landmarks and nightlife',
+    title: () => 'GTA 6 landmarks: Mile Zero, clubs, towers, lighthouses',
+    heading: 'GTA 6 landmarks, clubs and towers',
+    intro:
+      'The military base, radio masts, water towers, lighthouses, stadiums, museums, casinos and nightclubs worth the trip, and what you can do at each.',
+  },
+  {
+    slug: 'food-cafes-and-bars',
+    categories: ['food'],
+    name: 'Food, cafes and bars',
+    title: () => 'GTA 6 bars, cafes and food trucks: all locations',
+    heading: 'GTA 6 bars, cafes and places to eat',
+    intro:
+      'Where to eat and drink in Leonida, what food and drinks do for you, and which bars have a pool table, a dance floor or something to steal.',
+  },
+  {
+    slug: 'police-fire-and-hospitals',
+    categories: ['service'],
+    name: 'Hospitals and police',
+    title: () => 'GTA 6 police stations, fire stations and hospitals',
+    heading: 'GTA 6 police stations, fire stations and hospitals',
+    intro:
+      'Every police station, sheriff, fire station and hospital on the map. Useful for finding a patrol car, an ambulance or a fire truck, or for staying well away.',
+  },
+  {
+    slug: 'airports-trains-and-boats',
+    categories: ['travel'],
+    name: 'Airports, trains and boats',
+    title: () => 'GTA 6 airports, airfields, trains, ferries and marinas',
+    heading: 'GTA 6 airports, trains, ferries and marinas',
+    intro:
+      'Ways to get around and things to borrow: airports and airfields with planes on the tarmac, train stations, ferry terminals and marinas.',
+  },
+  {
+    slug: 'safehouses-and-garages',
+    categories: ['home'],
+    name: 'Safehouses and garages',
+    title: () => 'GTA 6 safehouses and garages: locations and prices',
+    heading: 'GTA 6 safehouse and garage locations',
+    intro:
+      'Where Jason and Lucia can sleep, save and store cars, with what each garage costs and how many vehicles it holds.',
+  },
+  {
+    slug: 'atms',
+    categories: ['cash'],
+    name: 'ATMs',
+    title: () => 'GTA 6 ATM locations: where to bank your cash',
+    heading: 'GTA 6 ATM locations',
+    intro:
+      'Every ordinary cash machine on the map, and what you can do at one. Looking for the kind you can rip out of a wall? Those have a page of their own.',
   },
 ];
 

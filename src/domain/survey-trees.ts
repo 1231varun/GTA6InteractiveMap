@@ -23,7 +23,7 @@ export function plantTrees(land: SurveyedLand, most: number): Tree[] {
     land.survey.cover[(j * cover.width + i) * 8 + layer] / 255;
   const trees: Tree[] = [];
   // Nothing grows on an airfield's tarmac.
-  const airfield = land.runways.flatMap((r) => r.deck.filter((_, i) => i % 12 === 0));
+  const airfield = land.runways.flatMap((r) => r.deck.filter((_, i) => i % 24 === 0));
   const isTarmac = (x: number, y: number) =>
     airfield.some(([ax, ay]) => Math.abs(ax - x) < 34 && Math.abs(ay - y) < 34);
   const isFree = (x: number, y: number, room: number) =>
@@ -36,10 +36,13 @@ export function plantTrees(land: SurveyedLand, most: number): Tree[] {
       const [cx, cy] = [x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell];
       const grove = noise(cx * 0.05 + 11, cy * 0.05) * 0.7 + noise(cx * 0.17, cy * 0.17 + 4) * 0.3;
       const wanted = forest * 1.5 + park * 0.3 + grass * (grove > 0.56 ? 0.75 : 0.1) + field * 0.03 + urban * 0.13 + sand * 0.05; // prettier-ignore
-      for (let k = Math.floor(wanted + random()); k > 0; k--) {
+      // Little grows on the bare stone of the high ground.
+      const stone = forest < 0.4 && land.heightAt(cx, cy) > 7.5 ? 0.35 : 1;
+      for (let k = Math.floor(wanted * stone + random()); k > 0; k--) {
         const [x, y] = [cx + (random() - 0.5) * cell, cy + (random() - 0.5) * cell];
         const paved = land.isPaved(x, y);
-        if (!isFree(x, y, paved ? 0.12 : 0.22) || (paved && isTarmac(x, y))) continue;
+        if (!isFree(x, y, paved ? 0.12 : 0.22) || (paved && isTarmac(x, y)) || land.isAirfield(x, y))
+          continue;
         const inWoods = forest > 0.4;
         const isPalm = paved ? random() < 0.75 : land.isSand(x, y) || random() < (inWoods ? 0.12 : 0.35);
         const species =
@@ -48,15 +51,16 @@ export function plantTrees(land: SurveyedLand, most: number): Tree[] {
       }
     }
   // Street trees, evenly spaced just behind the kerb.
-  for (const { roadClass, deck, halfWidth = 0.3 } of land.roads) {
+  for (const { roadClass, deck, halfWidth = 0.3, widths } of land.roads) {
     if (roadClass === 0) continue;
-    for (let i = 2; i + 1 < deck.length; i += 3) {
+    for (let i = 4; i + 1 < deck.length; i += 6) {
       const [[ax, ay], [bx, by]] = [deck[i], deck[i + 1]];
       const length = Math.hypot(bx - ax, by - ay) || 1;
       for (const side of [-1, 1]) {
-        const off = (halfWidth + 0.2) * side;
+        const off = ((widths?.[i] ?? halfWidth) + 0.2) * side;
         const [x, y] = [ax - ((by - ay) / length) * off, ay + ((bx - ax) / length) * off];
-        if (land.urbanAt(x, y) < 0.3 || random() < 0.4 || !isFree(x, y, 0.07)) continue;
+        if (land.urbanAt(x, y) < 0.3 || random() < 0.4 || !isFree(x, y, 0.07) || land.isAirfield(x, y))
+          continue;
         trees.push({ species: y > PINE_LINE && random() < 0.8 ? 'palm' : 'broadleaf', x, y, size: 0.36 + random() * 0.14 }); // prettier-ignore
       }
     }

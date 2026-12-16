@@ -19,6 +19,7 @@ import { CardShell } from './card-shell';
 import type { Actions, Ui } from './context';
 import { Controls } from './controls';
 import { $ } from './dom';
+import { GuideReader } from './guide-reader';
 import { Gestures } from './gestures';
 import { Layout } from './layout';
 import { LayersMenu } from './layers-menu';
@@ -68,6 +69,7 @@ export class App implements Actions {
     const panel = new Panel(this.ui);
     new LayersMenu(this.ui);
     new SearchBox(this.ui);
+    new GuideReader((hash) => this.openLinked(hash));
 
     for (const event of ['progress', 'filters', 'frame'] as const)
       guide.events.on(event, () => {
@@ -90,7 +92,6 @@ export class App implements Actions {
     renderer.start((seconds) => this.gestures.step(seconds), () => this.afterFrame()); // prettier-ignore
     renderer.home();
     if (settings.base) await maps.choose(settings.base);
-    else if (!settings.inside) await maps.comeBack();
     if (settings.mode === '3d') this.setMode('3d');
     if (!this.savedView.restore(true)) renderer.jump(renderer.goal);
     this.openLinked(linked);
@@ -191,7 +192,7 @@ export class App implements Actions {
 
   setMode(mode: ViewMode, keepView = false) {
     const { guide, maps, renderer, toast } = this.ui;
-    if (mode === '3d' && !maps.canTilt) {
+    if (mode === '3d' && !maps.isDrawn) {
       maps.showDrawn();
       toast.notify("Your own images are flat, so 3D uses Afterglow's map");
     }
@@ -209,7 +210,7 @@ export class App implements Actions {
     const { guide, renderer, maps, toast } = this.ui;
     if (on) {
       if (!maps.isDrawn) {
-        maps.stepAside();
+        maps.showDrawn();
         toast.notify("Interiors are on Afterglow's own map");
       }
       if (guide.settings.mode !== '3d') this.setMode('3d');
@@ -217,7 +218,6 @@ export class App implements Actions {
     } else toast.notify('Showing all pins again');
     guide.set({ inside: on });
     renderer.setFocus(on);
-    if (!on) void maps.comeBack();
   }
 
   askForSpot(message: string, then: (at: Vec2) => void) {

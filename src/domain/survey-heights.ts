@@ -24,6 +24,8 @@ const SAY = 22;
 const STOREY = 3.4;
 /** Nothing that covers more ground than this, in square metres, is a tower. */
 const SPRAWLING = 7000;
+/** Nor is anything this slender a building with floors. */
+const MAST = 320;
 
 export function contains(outline: readonly Vec2[], x: number, y: number) {
   let inside = false;
@@ -52,11 +54,18 @@ export function estimateHeights(
     const on = roofs.filter((r) => isOn(b, r[0], r[1])).map((r) => r[2]);
     return on.length ? Math.max(...on) : null;
   };
+  // A lone water tower or mast doesn't make the houses around it any taller.
+  const telling = roofs.filter(([x, y, height]) => {
+    const under = buildings.find((b) => isOn(b, x, y));
+    const metres = (under?.area ?? 0) / scale ** 2;
+    const isSlim = metres < MAST && height > 2.2 * Math.sqrt(metres);
+    return !isSlim || height < 4 * guessHeight(600, [x, y], areas, 0.5);
+  });
   const guess = (building: SurveyedBuilding, roll: number, hasHelipad: boolean) => {
     const { x, y, area, isLarge } = building;
     const base = guessHeight(area / scale ** 2, [x, y], areas, roll);
     let [sum, weight] = [0, 0];
-    for (const [rx, ry, height] of roofs) {
+    for (const [rx, ry, height] of telling) {
       const far = Math.hypot(rx - x, ry - y);
       if (far > SAY) continue;
       const w = (1 - far / SAY) ** 2;

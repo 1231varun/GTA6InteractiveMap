@@ -214,7 +214,6 @@
       </button>
       <div id="layersmenu" role="radiogroup" aria-label="Map style" hidden></div>
     </div>
-    <p id="credit" hidden></p>
     <div id="nav">
       <button id="compass" title="Face north" aria-label="Face north">
         <svg viewBox="0 0 24 24">
@@ -235,6 +234,13 @@
         </svg>
       </button>
     </div>
+    <section id="reader" aria-label="Guide" hidden>
+      <header>
+        <a target="_blank" rel="noopener">Open in a new tab</a>
+        <button class="icon" aria-label="Close the guide and go back to the map">×</button>
+      </header>
+      <iframe title="Guide"></iframe>
+    </section>
     <div id="toast" role="status" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

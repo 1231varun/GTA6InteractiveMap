@@ -2,21 +2,20 @@ import { CATEGORIES } from '../../data/catalogue';
 import type { Pin } from '../../domain/pins';
 import type { Ui } from './context';
 import { esc, onClick } from './dom';
-import { badge } from './icons';
+import { pinBadge } from './icons';
+
+/** The exact kind of a pin, such as "Barber". */
+export const kindOf = (pin: Pin) => pin.label ?? CATEGORIES[pin.cat].one;
 
 export const titleOf = ({ guide }: Ui, pin: Pin) =>
   guide.isMasked(pin) ? `Story spoiler: ${CATEGORIES[pin.cat].one.toLowerCase()}` : pin.name;
 
 export function pinRow(ui: Ui, pin: Pin, showPlace = true) {
   const found = ui.guide.isFound(pin);
-  const detail = [
-    CATEGORIES[pin.cat].one,
-    showPlace && ui.guide.placeName(pin),
-    showPlace && found && 'found',
-  ]
+  const detail = [kindOf(pin), showPlace && ui.guide.placeName(pin), showPlace && found && 'found']
     .filter(Boolean)
     .join(', ');
-  return `<button class="item${found ? ' found' : ''}" data-go="${esc(pin.id)}">${badge(pin.cat)}<span>${esc(titleOf(ui, pin))}<small>${esc(detail)}</small></span></button>`;
+  return `<button class="item${found ? ' found' : ''}" data-go="${esc(pin.id)}">${pinBadge(pin)}<span>${esc(titleOf(ui, pin))}<small>${esc(detail)}</small></span></button>`;
 }
 
 /** Makes every row open its pin. */

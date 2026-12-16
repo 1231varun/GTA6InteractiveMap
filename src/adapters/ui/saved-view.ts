@@ -1,6 +1,7 @@
 import type { Guide } from '../../application/guide';
 import type { MapRenderer } from '../../application/ports';
 import { isFramed } from './dom';
+import { isReading } from './guide-reader';
 
 const PAUSE = 500;
 
@@ -23,7 +24,8 @@ export class SavedView {
     const { settings } = this.guide;
     settings.view = [x, z, d, settings.base];
     this.guide.save();
-    if (isFramed()) return;
+    // An open guide has its own step in the browser's history. Changing the address there would undo this on the way back.
+    if (isFramed() || isReading()) return;
     const parts = [x, z, d].map((v) => v.toFixed(1));
     try {
       history.replaceState(

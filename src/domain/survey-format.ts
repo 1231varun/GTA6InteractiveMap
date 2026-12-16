@@ -60,8 +60,13 @@ export function unpackLayers(packed: Uint8Array, layers: number, width: number):
 /** A road, railway or runway, in game units. */
 export interface SurveyLine {
   kind: 'highway' | 'main' | 'lane' | 'rail' | 'runway';
+  /** On average, in metres. */
   width: number;
   points: [x: number, y: number][];
+  /** Half the width at each point, in metres. */
+  halves: number[];
+  /** Half the strip between two carriageways at each point. 0 where there's only one. */
+  gaps: number[];
 }
 export type RoofShape = 'flat' | 'gable' | 'hip' | 'dome';
 export interface SurveyBuilding {
@@ -107,10 +112,43 @@ function* readShapes(bytes: Uint8Array, corner: readonly [number, number]) {
     yield { tag: Math.floor(head / 4096), extra: (head % 4096) / 10, points };
   }
 }
-export const writeLines = (lines: readonly SurveyLine[], corner: readonly [number, number]) =>
-  writeShapes(lines.map((l) => ({ tag: LINE_KINDS.indexOf(l.kind), extra: l.width, points: l.points })), corner); // prettier-ignore
-export const readLines = (bytes: Uint8Array, corner: readonly [number, number]): SurveyLine[] =>
-  Array.from(readShapes(bytes, corner), ({ tag, extra, points }) => ({ kind: LINE_KINDS[tag], width: extra, points })); // prettier-ignore
+/** Lines are kept to the nearest 5 cm, each point as the step from the one before, so curves stay smooth. */
+const LINE_STEP = 0.05;
+export function writeLines(lines: readonly SurveyLine[], corner: readonly [number, number]): Uint8Array {
+  const out = new Int32Array(lines.reduce((sum, l) => sum + 3 + l.points.length * 4, 0));
+  let at = 0;
+  for (const { kind, width, points, halves, gaps } of lines) {
+    out.set([points.length, LINE_KINDS.indexOf(kind), Math.round(width * 100)], at);
+    at += 3;
+    let before = [0, 0, 0, 0];
+    points.forEach(([x, y], i) => {
+      const now = [x - corner[0], corner[1] - y, halves[i], gaps[i]].map((v) => Math.round(v / LINE_STEP));
+      out.set(now.map((v, k) => v - before[k]), at); // prettier-ignore
+      at += 4;
+      before = now;
+    });
+  }
+  return new Uint8Array(out.buffer);
+}
+export function readLines(bytes: Uint8Array, corner: readonly [number, number]): SurveyLine[] {
+  const data = new Int32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+  const lines: SurveyLine[] = [];
+  for (let at = 0; at < data.length;) {
+    const [count, kind, width] = [data[at], data[at + 1], data[at + 2]];
+    at += 3;
+    const line: SurveyLine = { kind: LINE_KINDS[kind], width: width / 100, points: [], halves: [], gaps: [] };
+    const now = [0, 0, 0, 0];
+    for (let i = 0; i < count; i++, at += 4) {
+      for (let k = 0; k < 4; k++) now[k] += data[at + k];
+      const [x, y, half, gap] = now.map((v) => v * LINE_STEP);
+      line.points.push([corner[0] + x, corner[1] - y]);
+      line.halves.push(half);
+      line.gaps.push(gap);
+    }
+    lines.push(line);
+  }
+  return lines;
+}
 const ROOFS: readonly RoofShape[] = ['flat', 'gable', 'hip', 'dome'];
 /** Ridges are kept to the nearest degree, from 0 to 179. Joined volumes are marked by adding 200. */
 const JOINED = 200;

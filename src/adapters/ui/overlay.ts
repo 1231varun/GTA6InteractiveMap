@@ -215,7 +215,7 @@ export class Overlay {
     const { renderer, guide, maps } = this.ui;
     const { pixel } = renderer;
     const [width, height] = renderer.size;
-    const wanted = guide.settings.labels && maps.needsNames;
+    const wanted = guide.settings.labels && maps.isDrawn;
     // Names may cross the small drops, but not pins big enough to carry an icon.
     const taken: Box[] = this.pins.visible.filter((m) => m.radius >= ICON_RADIUS).map((m) => this.boxOf(m));
     const names: Box[] = [];

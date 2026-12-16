@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFootprints, tidyMask, traceFootprints } from './footprints';
-import type { Vec2 } from './geometry';
+import type { Vec2 } from '../../src/domain/geometry';
+import { traceFootprints } from './footprints';
 
 const SIZE = 60;
 const draw = (isSet: (x: number, y: number) => boolean) =>
@@ -54,30 +54,5 @@ describe('building outlines', () => {
   it('copes with a full image and an empty one', () => {
     expect(traceFootprints(draw(() => true), SIZE)[0].outline).toHaveLength(4); // prettier-ignore
     expect(traceFootprints(draw(() => false), SIZE)).toEqual([]); // prettier-ignore
-  });
-
-  it('drops grid lines but heals the cut they leave in a building', () => {
-    const building = inBox(10, 10, 40, 30);
-    const line = (x: number) => x === 24;
-    const clean = tidyMask(
-      draw((x, y) => building(x, y) !== line(x)),
-      SIZE,
-    );
-    const shapes = traceFootprints(clean, SIZE);
-    expect(shapes).toHaveLength(1);
-    expect(shapes[0].area).toBe(600);
-  });
-
-  it('only reads the grey it was told to', () => {
-    const pixels = new Uint8ClampedArray(SIZE * SIZE * 4);
-    const paint = (isSet: (x: number, y: number) => boolean, color: number[]) => {
-      for (let i = 0; i < SIZE * SIZE; i++)
-        if (isSet(i % SIZE, Math.floor(i / SIZE))) pixels.set([...color, 255], i * 4);
-    };
-    paint(() => true, [32, 32, 32]);
-    paint(inBox(5, 5, 20, 20), [68, 68, 68]);
-    paint(inBox(30, 5, 45, 20), [180, 180, 180]);
-    paint(inBox(5, 30, 20, 45), [60, 70, 90]);
-    expect(readFootprints(pixels, SIZE, [56, 80]).map((f) => f.area)).toEqual([225]);
   });
 });

@@ -1,7 +1,6 @@
 import { solveAlignment, type Alignment, type AlignmentPoint, type Landmark } from '../domain/alignment';
 import type { Vec2 } from '../domain/geometry';
-import { imageFrame, scaledFrame, type SheetPlacement } from '../domain/frames';
-import type { TileSet } from '../domain/tiles';
+import { imageFrame, type SheetPlacement } from '../domain/frames';
 import { Emitter } from './emitter';
 import type { Guide } from './guide';
 import { FLAT_VIEW } from './ports';
@@ -9,24 +8,16 @@ import type {
   Clock,
   ImageDecoder,
   ImageRepository,
-  LocalMapLibrary,
   MapRenderer,
   MapStyle,
   Notifier,
   UserImage,
 } from './ports';
 
-export const TILE_PREFIX = 'tiles:';
-/** The middle of the state, in game units and on screen, and the scale that fits it in view. */
-const STATE_CENTRE: Vec2 = [-3800, 500];
-const SCENE_CENTRE: Vec2 = [500, 545];
-export const TILE_SCALE = 0.0725;
-
 export interface BaseMapOption {
   id: string;
   name: string;
-  kind: 'drawn' | 'tiles' | 'image';
-  preview?: string;
+  kind: 'drawn' | 'image';
 }
 
 interface Dependencies {
@@ -34,16 +25,14 @@ interface Dependencies {
   renderer: MapRenderer;
   images: ImageRepository;
   decoder: ImageDecoder;
-  library: LocalMapLibrary;
   notifier: Notifier;
   clock: Clock;
   landmarks: Landmark[];
 }
 
-/** Switches between the drawn map, tile sets on this computer and images the user loaded. */
+/** Switches between the two drawn styles and images the user loaded. */
 export class BaseMaps {
   readonly events = new Emitter<'change' | 'align'>();
-  private tileSets: TileSet[] = [];
   private open: { image: UserImage; sheet: SheetPlacement; alignment: Alignment | null } | null = null;
 
   constructor(private readonly deps: Dependencies) {}
@@ -57,30 +46,6 @@ export class BaseMaps {
   get isDrawn() {
     return this.deps.guide.settings.base === '';
   }
-  /** A user's own image stays flat. Everything else can be tilted. */
-  get canTilt() {
-    return this.isDrawn || this.tileSet !== undefined;
-  }
-  /** Whether the tile set on show has other people's additions to switch on. */
-  get hasPatches() {
-    return !!this.tileSet?.patches.size;
-  }
-  /** Fan maps have names drawn on them already. */
-  get needsNames() {
-    return this.isDrawn || !!this.tileSet?.isGameMap;
-  }
-  /** Fan maps can be glaring, so their colours can be turned down. */
-  get canSoften() {
-    return !!this.tileSet && !this.tileSet.isGameMap;
-  }
-  /** Who owns the picture on show, if it isn't ours. */
-  get credit() {
-    return this.tileSet?.credit ?? '';
-  }
-  private get tileSet() {
-    const { base } = this.deps.guide.settings;
-    return this.tileSets.find((s) => TILE_PREFIX + s.id === base);
-  }
   /** False while an image is showing but not lined up yet. */
   get canPlacePins() {
     return !this.open || !!this.open.alignment;
@@ -90,42 +55,16 @@ export class BaseMaps {
     return base || style;
   }
   get options(): BaseMapOption[] {
-    const { library, guide } = this.deps;
     return [
       { id: 'scenic', name: 'Scenic', kind: 'drawn' },
       { id: 'streets', name: 'Streets', kind: 'drawn' },
-      ...this.tileSets.map((set) => ({
-        id: TILE_PREFIX + set.id,
-        name: set.name,
-        kind: 'tiles' as const,
-        preview: library.tileUrl(set, { z: 0, x: 0, y: 0 }, false),
-      })),
-      ...guide.settings.maps.map((m) => ({ id: m.id, name: m.name, kind: 'image' as const })),
+      ...this.deps.guide.settings.maps.map((m) => ({ id: m.id, name: m.name, kind: 'image' as const })),
     ];
   }
 
-  setTileSets(sets: TileSet[]) {
-    this.tileSets = sets;
-    this.events.emit('change');
-  }
-
   async choose(id: string) {
-    this.deps.guide.settings.returnTo = '';
     if (id === 'scenic' || id === 'streets') this.showDrawn(id);
-    else if (id.startsWith(TILE_PREFIX)) this.showTiles(id);
     else await this.showSaved(id);
-  }
-  /** Shows the drawn map for a while, remembering which tiles to come back to. */
-  stepAside() {
-    const { settings } = this.deps.guide;
-    const returnTo = this.tileSet ? settings.base : '';
-    this.showDrawn();
-    this.deps.guide.set({ returnTo });
-  }
-  /** Goes back to the tiles the app had to leave, if they're here. */
-  async comeBack() {
-    const { returnTo } = this.deps.guide.settings;
-    if (this.tileSets.some((s) => TILE_PREFIX + s.id === returnTo)) await this.choose(returnTo);
   }
   async next() {
     const ids = this.options.map((o) => o.id);
@@ -155,45 +94,6 @@ export class BaseMaps {
       const [nx, nz] = guide.mapAt(game);
       renderer.jump({ x: nx, z: nz, d });
     };
-  }
-
-  private showTiles(id: string) {
-    const { guide, renderer, notifier } = this.deps;
-    const set = this.tileSets.find((s) => TILE_PREFIX + s.id === id);
-    if (!set) {
-      this.showDrawn();
-      // They may only be missing for a moment, so don't forget the choice.
-      guide.set({ returnTo: id });
-      notifier.notify("Your map tiles aren't available right now");
-      return;
-    }
-    const isNew = guide.settings.base !== id;
-    const keepPlace = this.holdPlace();
-    this.open = null;
-    guide.set({ base: id, inside: false });
-    renderer.setFocus(false);
-    this.drawTiles(set);
-    guide.useFrame(tileFrame);
-    if (isNew) keepPlace();
-    this.events.emit('change');
-  }
-
-  private drawTiles(set: TileSet) {
-    const { guide, renderer, library } = this.deps;
-    const { patches, soft } = guide.settings;
-    renderer.setSoft(soft && !set.isGameMap);
-    renderer.showTiles(set, (tile) => library.tileUrl(set, tile, patches));
-  }
-
-  setPatches(patches: boolean) {
-    this.deps.guide.set({ patches });
-    if (this.tileSet) this.drawTiles(this.tileSet);
-    this.events.emit('change');
-  }
-  setSoft(soft: boolean) {
-    this.deps.guide.set({ soft });
-    this.deps.renderer.setSoft(soft);
-    this.events.emit('change');
   }
 
   async add(file: File) {
@@ -311,5 +211,3 @@ export class BaseMaps {
     this.events.emit('change');
   }
 }
-
-export const tileFrame = scaledFrame(STATE_CENTRE, SCENE_CENTRE, TILE_SCALE);

@@ -1,6 +1,6 @@
 import { GUIDE_TOPICS, REGION_PAGES } from '../../data/guide-topics';
 import { REGIONS } from '../../data/regions';
-import type { Pin } from '../../domain/pins';
+import { hasDirections, type Pin } from '../../domain/pins';
 import { esc, isFramed } from './dom';
 
 export interface GuideLink {
@@ -14,7 +14,7 @@ export function guideFor(pin: Pin): GuideLink | null {
   const topic = GUIDE_TOPICS.find((t) => t.categories.includes(pin.cat));
   // Guide pages leave story spoilers out, so there would be nothing to find.
   if (!topic || pin.story) return null;
-  const hasEntry = !pin.imported || pin.partOf;
+  const hasEntry = hasDirections(pin) || pin.partOf;
   return hasEntry
     ? { href: `guides/${topic.slug}/#${pin.id}`, text: 'Read this in the guide' }
     : { href: `guides/${topic.slug}/`, text: `Open the guide: ${topic.name}` };

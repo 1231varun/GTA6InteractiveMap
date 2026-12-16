@@ -1,10 +1,10 @@
 import { CATEGORIES } from './data/catalogue';
-import { ENTRIES } from './data/entries';
+import { WRITTEN } from './data/corrections';
+import { GUIDE_BOOK } from './data/details';
 import { KEY_LENTO_LANDMARKS } from './data/landmarks';
 import { LANDFORM_PLAN } from './data/landform-plan';
 import markers from './data/markers.json';
 import { PLACES } from './data/places';
-import { RELIC_NOTES } from './data/relics';
 import roads from './data/roads.json';
 import { placeInteriors } from './domain/interiors';
 import { Landform, type RoadPlan } from './domain/landform';
@@ -25,7 +25,7 @@ export const projection = createProjection([
 /** Builds the land and puts every pin on it. Shared by the app and the tools. */
 export function buildWorld(detail?: number, roadPlan = roads as unknown as RoadPlan[]) {
   const land = new Landform(LANDFORM_PLAN, places, roadPlan, detail);
-  const pins = buildPins(ENTRIES, markers as unknown as MarkerFile, places, land, projection, RELIC_NOTES);
+  const pins = buildPins(WRITTEN, markers as unknown as MarkerFile, places, land, projection, GUIDE_BOOK);
   return { land, pins };
 }
 export function buildWorldWithInteriors(detail?: number) {

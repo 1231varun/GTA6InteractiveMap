@@ -5,15 +5,15 @@ Afterglow uses a hexagonal (ports and adapters) structure. Dependencies only poi
 ```
 adapters  ──▶  application  ──▶  domain
 (three.js, the page,    (use cases        (plain rules,
- storage, sync, tiles)   and ports)        no libraries)
+ storage, survey…)       and ports)        no libraries)
 ```
 
-| Layer       | Folder            | What belongs there                                                                                  | May import          |
-| ----------- | ----------------- | --------------------------------------------------------------------------------------------------- | ------------------- |
-| Domain      | `src/domain`      | Landform, projection, pins, clustering, progress merging, tile maths                                | Nothing else        |
-| Application | `src/application` | `Guide` (pins, filters, progress), `BaseMaps` (which map is showing), `ports.ts`                    | Domain              |
-| Adapters    | `src/adapters`    | `three` draws, `ui` is the page, plus `pages` (the guides), `storage`, `sync`, `images` and `tiles` | Application, domain |
-| Data        | `src/data`        | Places, guide entries, imported markers, roads, landform control points                             | Domain types        |
+| Layer       | Folder            | What belongs there                                                                                            | May import          |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Domain      | `src/domain`      | Landform, projection, pins, clustering, progress merging, the survey                                          | Nothing else        |
+| Application | `src/application` | `Guide` (pins, filters, progress), `BaseMaps` (which map is showing), `ports.ts`                              | Domain              |
+| Adapters    | `src/adapters`    | `three` draws, `ui` is the page, plus `pages` (the guides), `storage`, `sync`, `images`, `survey` and `local` | Application, domain |
+| Data        | `src/data`        | Places, guide entries, imported markers, roads, landform control points                                       | Domain types        |
 
 `src/main.ts` is the only file that knows every layer. It creates each adapter and hands it to the use cases.
 
@@ -21,23 +21,22 @@ adapters  ──▶  application  ──▶  domain
 
 All ports are in [`ports.ts`](../src/application/ports.ts). To swap something out, write a new adapter and change one line in `main.ts`.
 
-| Port              | Today                   |
-| ----------------- | ----------------------- |
-| `MapRenderer`     | `ThreeMapRenderer`      |
-| `StateRepository` | `LocalStorageState`     |
-| `ProgressSync`    | `HostedPageSync`        |
-| `ImageRepository` | `IndexedDbImages`       |
-| `ImageDecoder`    | `CanvasImageDecoder`    |
-| `LocalMapLibrary` | `DevServerMapLibrary`   |
-| `FootprintReader` | `WorkerFootprintReader` |
-| `Notifier`        | `Toast`                 |
+| Port              | Today                |
+| ----------------- | -------------------- |
+| `MapRenderer`     | `ThreeMapRenderer`   |
+| `StateRepository` | `LocalStorageState`  |
+| `ProgressSync`    | `HostedPageSync`     |
+| `ImageRepository` | `IndexedDbImages`    |
+| `ImageDecoder`    | `CanvasImageDecoder` |
+| `LocalFiles`      | `DevServerFiles`     |
+| `SurveySource`    | `SurveyFiles`        |
+| `Notifier`        | `Toast`              |
 
 ## Positions and frames
 
 Pins are stored in game coordinates where those are known. A `MapFrame` turns them into positions on whichever base map is showing:
 
-- **Scenic and Streets** use a thin-plate spline, because the drawn map has its own shape.
-- **Tiles** use a plain scale, because the tile grid is already in game units.
+- **Scenic and Streets** use a plain scale on the measured land. On the drawn land they use a thin-plate spline, because it has its own shape.
 - **Your own image** uses a transform worked out from the landmarks you tap.
 
 A pin moved on one base map is saved in game coordinates, so it lands in the right place on the others.
@@ -50,14 +49,20 @@ Everything between the towns is generated, the same way on every visit:
 - `countryside.ts` places farms, cabins, stilt houses, jetties and poles along the roads, clear of water and enterable places.
 - `npm run data:roads` plans the roads, including the back roads, and saves them in `src/data/roads.json`.
 
-## Buildings on tiles
+## Two worlds
 
-Tile maps are flat pictures, so the 3D view reads the buildings off them:
+`main.ts` picks one of two worlds, and both are drawn through the same `MapScene`:
 
-1. A worker picks out the grey each author uses for buildings (`src/data/tile-authors.ts`).
-2. `footprints.ts` traces each shape into an outline.
-3. `skyline.ts` guesses a height from its size and the part of town. The maps don't record real heights.
-4. `tile-buildings.ts` raises the outline into a building.
+- **Drawn** (`drawn-scene.ts`): the invented landscape. It needs nothing but the code.
+- **Measured** (`measured-scene.ts`): the state's real shape, used when there's a `survey/` folder. `survey-files.ts` reads it, `SurveyedLand` answers questions about it (how high, how far from a road), and `surveyed-world.ts` puts the pins, buildings and street life on it. See [Data sources](data-sources.md#the-measured-land).
+
+## Reading without leaving the map
+
+The guide pages are plain HTML that works without scripts. Inside the app they open in a panel (`guide-reader.ts`), which holds them in a frame. A small script in each page waits for the app to say hello, then hands any link to the map over to it. Opened on their own, or inside another site, the pages behave like ordinary pages.
+
+## The night view
+
+From close by, street lamps, windows and headlights are separate lights. From far away they'd be far too many, so the ground shader takes over: it places points of light by how built-up each spot is and whether a road runs there, at a size that stays the same on screen.
 
 ## Working offline
 
@@ -69,5 +74,4 @@ Tile maps are flat pictures, so the 3D view reads the buildings off them:
 - Roads and coastline are drawn in the ground shader from distance fields, so they stay sharp at any zoom.
 - Phones get a lighter version (see `quality.ts`). If frames run slow, the renderer drops the glow effects first, then some sharpness.
 - Pins are painted on one canvas, because thousands of page elements are slow. Each kind is drawn once and reused. Pointing at a pin only repaints it and never moves it. For keyboards and screen readers, the same pins are in the **List** tab and in search.
-- Map tiles are decoded off the main thread and handed to the graphics card two at a time.
-- Tiles split into sharper ones until a tile pixel is no bigger than a screen pixel. When the view tilts, near ground stays sharp and distant ground stays cheap.
+- The measured ground comes in three levels of detail, and only the part around the camera is loaded.

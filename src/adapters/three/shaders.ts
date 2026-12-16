@@ -12,6 +12,12 @@ export const FOG = /* glsl */ `
 vec3 haze(vec3 c, vec3 p){ float d=distance(cameraPosition,p); float t=smoothstep(uFogR.x,uFogR.y,d)*uFogK;
   // a little sunlight in the middle distance, so sea and sky don't blend to grey
   return mix(c,uFogC,t)+c_sun*vec3(.46,.2,.17)*t*(1.-t)*(1.-uNight); }`;
+/** Tarmac with grain, long worn streaks and old repairs. Needs NOISE before it. */
+export const TARMAC = /* glsl */ `
+vec3 tarmac(vec2 p, float px){ float tiny=1.-smoothstep(.005,.02,px);
+  float grain=vn(p*47.)*.5+vn(mat2(.8,.6,-.6,.8)*p*91.)*.5, patchy=vn(p*.7+3.)*.6+vn(p*2.1)*.4;
+  return c_asph*(.91+.13*patchy+.2*(grain-.5)*tiny); }
+vec3 farRoad(){ return mix(c_road*.92,c_asph*1.25,.26); }`;
 /** The sky, used both for the backdrop and for what the water reflects. */
 export const SKY = /* glsl */ `
 vec3 skyAt(vec3 r){ float h=max(r.y,0.); vec3 c=mix(uFogC,c_sky,pow(smoothstep(0.,.62,h),.7));
@@ -61,7 +67,7 @@ vec3 water(vec2 p,float dep,float n,float px,float far){
   // what the surface reflects
   float cosV=max(dot(N,V),0.), F=.02+.98*pow(1.-cosV,5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
   col=col*(1.-F*.62)+skyAt(R)*F*.8; // keeps the sea's colour where a plain blend would turn it grey
-  float s=max(dot(R,uDir),0.); col+=c_sun*(pow(s,260.)*1.5+pow(s,34.)*.2)*(1.-uNight*.35)*(1.-far*.5);
+  float s=max(dot(R,uDir),0.); col+=c_sun*(pow(s,260.)*1.5+pow(s,34.)*.2)*(1.-uNight*.35)*(1.-far*(.5+.42*uNight));
   // surf that rolls in and breaks up
   float t=uT*.55+n*11., br=vn(p*2.6+vec2(uT*.3,-uT*.2))*.65+vn(p*6.5-uT*.4)*.35, near=1.-smoothstep(.12,.5,px);
   float w1=surf(dep-(.35+.3*sin(t)),.2,.16), w2=surf(dep-(1.5+.55*sin(t*.8+2.)),.16,.15)*step(.46,br);

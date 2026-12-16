@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferGeometry, ConeGeometry, Float32BufferAttribute, Group, Matrix4, ShaderMaterial, Vector3, type Material } from 'three'; // prettier-ignore
+import { AROUND_BASE } from '../../data/airbase';
 import { createRandom } from '../../domain/geometry';
 import { planStreetLife, type Fixture } from '../../domain/street-life';
 import type { SurveyedLand } from '../../domain/surveyed-land';
@@ -29,7 +30,7 @@ const umbrellaModel = () =>
   ]);
 
 /** A soft round patch of light on the ground. */
-function glowModel() {
+export function glowModel() {
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0, -1, -1, 0, 1, 1, 0, 1], 3)); // prettier-ignore
   return g;
@@ -65,7 +66,7 @@ export function createStreetProps(
   range: number,
 ) {
   // prettier-ignore
-  const { lamps, parked, moored, umbrellas, planes } = planStreetLife(land);
+  const { lamps, parked, moored, umbrellas, planes } = planStreetLife(land, AROUND_BASE.map((p) => land.frame.toMap(p)));
   const random = createRandom(77);
   const pick = <T>(list: readonly T[]) => list[(random() * list.length) | 0];
   const group = new Group();

@@ -17,6 +17,13 @@ it('uses a known roof, lets it lift large neighbours, and keeps houses low', () 
   expect(remote.height).toBeLessThan(20);
 });
 
+it('is not misled by a water tower: the town around it stays low', () => {
+  const buildings = [block(0, 0, 0.8), block(3, 0), block(0, 4)];
+  const [tower, ...town] = estimateHeights(buildings, { roofs: [[0.4, 0.4, 69]], helipads: [] }, [], 0.0725);
+  expect(tower.height).toBe(69);
+  for (const { height } of town) expect(height).toBeLessThan(25);
+});
+
 it('makes a building with a helipad tall', () => {
   const [pad] = estimateHeights([block(0, 0)], { roofs: [], helipads: [[1, 1]] }, [], 0.0725);
   expect(pad.height).toBeGreaterThan(23);

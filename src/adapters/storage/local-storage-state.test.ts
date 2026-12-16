@@ -13,7 +13,7 @@ beforeEach(() => {
 afterEach(() => void vi.unstubAllGlobals());
 
 it('brings back every setting, including ones added later', () => {
-  const settings = { ...defaultSettings(), base: 'tiles:anna,3', patches: true, soft: false, returnTo: 'x' };
+  const settings = { ...defaultSettings(), base: 'map-1', labels: false, hideFound: true };
   const state = new LocalStorageState();
   state.save(settings, emptyProgress());
   const { view, ...expected } = settings;

@@ -33,7 +33,7 @@ function town(): Survey {
     base: surface,
     cover: ground,
     relief: new Uint16Array(relief.width * relief.height).fill(50),
-    lines: [{ kind: 'main', width: 8, points: [[10, 400], [770, 400]] }], // prettier-ignore
+    lines: [{ kind: 'main', width: 8, points: [[10, 400], [770, 400]], halves: [4, 4], gaps: [0, 0] }], // prettier-ignore
     buildings: [],
   };
 }

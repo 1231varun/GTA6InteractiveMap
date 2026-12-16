@@ -1,5 +1,6 @@
 import { createRandom, type Vec2 } from './geometry';
 import { SURFACE } from './survey-format';
+import { contains } from './survey-heights';
 import type { SurveyedLand } from './surveyed-land';
 
 /** Something that stands still by a street, on a beach or at a pier. */
@@ -43,21 +44,24 @@ function alongStreets(land: SurveyedLand, random: () => number) {
   const lamps: Fixture[] = [];
   const parked: Fixture[] = [];
   const spacing = new Spacing(1.1);
-  for (const { deck, roadClass, halfWidth = 0.3 } of land.roads) {
+  for (const { deck, roadClass, halfWidth: usual = 0.3, widths } of land.roads) {
     let side = 1;
+    const [mx, my] = deck[deck.length >> 1];
+    if (land.isAirfield(mx, my)) continue;
     for (let i = 1; i + 1 < deck.length; i++) {
+      const halfWidth = widths?.[i] ?? usual;
       const [[ax, ay, h], [bx, by]] = [deck[i], deck[i + 1]];
       const length = Math.hypot(bx - ax, by - ay) || 1;
       const [nx, ny] = [-(by - ay) / length, (bx - ax) / length];
       const isTown = land.urbanAt(ax, ay) > 0.35;
-      if (i % 3 === 0 && (isTown || roadClass === 0)) {
+      if (i % 6 === 0 && (isTown || roadClass === 0)) {
         side = -side;
         const off = (halfWidth + 0.05) * side;
         const [x, y] = [ax + nx * off, ay + ny * off];
         const isBridge = land.shoreAt(ax, ay) < 0;
         if ((isBridge || (land.roadAt(x, y) > 0.005 && land.buildingAt(x, y) > 0.03)) && spacing.take(x, y)) lamps.push({ x, y, h, turn: facing(-nx * side, -ny * side) }); // prettier-ignore
       }
-      if (roadClass === 0 || !isTown || halfWidth < 0.2 || land.shoreAt(ax, ay) < 0.1) continue;
+      if (i % 2 || roadClass === 0 || !isTown || halfWidth < 0.2 || land.shoreAt(ax, ay) < 0.1) continue;
       for (const s of [-1, 1]) {
         if (random() > 0.34) continue;
         const [x, y] = [ax + nx * s * (halfWidth - 0.075), ay + ny * s * (halfWidth - 0.075)];
@@ -130,7 +134,12 @@ function atPiers(land: SurveyedLand, random: () => number) {
   sweep(land, { layer: SURFACE.rail, from: -7, to: -4.5, step: 0.2, isWorth }, (x, y, [ix, iy]) => {
     if (land.shoreAt(x, y) > -5 * METRE || !spacing.take(x, y)) return;
     if (random() < 0.45)
-      moored.push({ x, y, h: 0.02, turn: facing(ix, iy) + (random() < 0.5 ? Math.PI : 0) });
+      moored.push({
+        x,
+        y,
+        h: land.heightAt(x, y) + 0.02,
+        turn: facing(ix, iy) + (random() < 0.5 ? Math.PI : 0),
+      });
   });
   return moored;
 }
@@ -153,23 +162,23 @@ function onBeaches(land: SurveyedLand, random: () => number) {
   return umbrellas;
 }
 
-/** Planes at the gates, facing the terminal. */
-function atGates(land: SurveyedLand) {
+/** Planes at the gates, facing the terminal. None inside the given area, where no airline flies. */
+function atGates(land: SurveyedLand, closed: readonly Vec2[]) {
   const planes: Fixture[] = [];
   const spacing = new Spacing(4);
-  const strips = land.runways.flatMap((r) => r.deck.filter((_, i) => i % 10 === 0));
+  const strips = land.runways.flatMap((r) => r.deck.filter((_, i) => i % 20 === 0));
   const isWorth = (x: number, y: number) =>
     land.isPaved(x, y) && strips.some(([ax, ay]) => Math.abs(ax - x) < 40 && Math.abs(ay - y) < 40);
   sweep(land, { layer: SURFACE.building, from: -31, to: -26, step: 0.4, isWorth }, (x, y, [ix, iy]) => {
     const clear = [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].every(([a, b]) => land.buildingAt(x + a, y + b) > 0.35); // prettier-ignore
     // Only big buildings have gates.
     const isTerminal = land.buildingAt(x + ix * 3.3, y + iy * 3.3) < -0.8;
-    if (clear && isTerminal && spacing.take(x, y)) planes.push({ x, y, h: land.heightAt(x, y) + 0.06, turn: facing(ix, iy) }); // prettier-ignore
+    if (clear && isTerminal && !contains(closed, x, y) && spacing.take(x, y)) planes.push({ x, y, h: land.heightAt(x, y) + 0.06, turn: facing(ix, iy) }); // prettier-ignore
   });
   return planes;
 }
 
-export function planStreetLife(land: SurveyedLand): StreetLife {
+export function planStreetLife(land: SurveyedLand, closed: readonly Vec2[] = []): StreetLife {
   const random = createRandom(4242);
   const { lamps, parked } = alongStreets(land, random);
   return {
@@ -177,6 +186,6 @@ export function planStreetLife(land: SurveyedLand): StreetLife {
     parked: [...parked, ...inCarParks(land, random)],
     moored: atPiers(land, random),
     umbrellas: onBeaches(land, random),
-    planes: atGates(land),
+    planes: atGates(land, closed),
   };
 }

@@ -233,9 +233,9 @@ export class Gestures {
     const dy = at.y - gesture.last.y;
     if (gesture.kind === 'turn') {
       const centre = { x: innerWidth / 2, y: innerHeight / 2 };
-      if (dy && guide.settings.mode === '2d' && maps.canTilt) actions.setMode('3d', true);
+      if (dy && guide.settings.mode === '2d' && maps.isDrawn) actions.setMode('3d', true);
       renderer.grip(centre, centre, 1, -dx * 0.005);
-      if (maps.canTilt) renderer.tilt(-dy * 0.004);
+      if (maps.isDrawn) renderer.tilt(-dy * 0.004);
     } else if (gesture.kind === 'tap-zoom')
       renderer.grip(gesture.from[0], gesture.from[0], Math.exp(-dy * 0.009));
     else if (performance.now() - this.liftedAt > SETTLE) {
@@ -276,7 +276,7 @@ export class Gestures {
       if (Math.abs(gesture.twist) > TWIST_START) gesture.turning = true;
       // On tilted ground, angles on the glass mislead, so measure on the ground instead.
       const ground =
-        guide.settings.mode === '3d' && maps.canTilt ? renderer.spread(last.a, last.b, pair.a, pair.b) : null;
+        guide.settings.mode === '3d' && maps.isDrawn ? renderer.spread(last.a, last.b, pair.a, pair.b) : null;
       if (ground) {
         turn += (ground.turn - turn) * ground.weight;
         zoom *= Math.pow(ground.zoom / zoom, ground.weight);
@@ -294,7 +294,7 @@ export class Gestures {
     const far = Math.max(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y));
     if (far < 6) return null;
     const opened = Math.abs(Math.hypot(from0.x - from1.x, from0.y - from1.y) - raw.apart);
-    const canTilt = guide.settings.mode === '3d' && maps.canTilt;
+    const canTilt = guide.settings.mode === '3d' && maps.isDrawn;
     const sideBySide = Math.abs(from0.y - from1.y) < Math.abs(from0.x - from1.x) * 1.2;
     const together =
       a.y * b.y > 0 &&

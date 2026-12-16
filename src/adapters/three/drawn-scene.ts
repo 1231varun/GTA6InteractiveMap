@@ -1,5 +1,6 @@
+import { sampleGround } from '../../domain/ground-grid';
 import type { InteriorSite } from '../../domain/interiors';
-import type { Landform } from '../../domain/landform';
+import { BOUNDS, type Landform } from '../../domain/landform';
 import type { Places } from '../../domain/places';
 import type { Projection } from '../../domain/projection';
 import { createCity } from './city';
@@ -23,7 +24,10 @@ export interface DrawnWorld {
 /** Afterglow's own invented geography. */
 export function createDrawnScene(world: DrawnWorld, quality: Quality, materials: Materials): MapScene {
   const { land, places, projection, sites, taken } = world;
-  const ground = createGround(land, quality.terrainStep, materials.scenicGround);
+  const ground = createGround(
+    sampleGround(BOUNDS, quality.terrainStep, (x, y) => land.heightAt(x, y)),
+    materials.scenicGround,
+  );
   const city = createCity(land, sites, taken, materials);
   const countryside = createCountryside(land, sites, materials);
   const vegetation = createVegetation(land, quality, materials);

@@ -1,33 +1,41 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial, type Vector3 } from 'three'; // prettier-ignore
 import type { Road } from '../../domain/landform';
+import { paintRoad } from '../../domain/road-markings';
 import type { SurveyedLand } from '../../domain/surveyed-land';
-import { MEDIAN } from './movers';
-import { FOG, NOISE } from './shaders';
+import { FOG, NOISE, TARMAC } from './shaders';
+import { keepOnCard } from './geometry-kit';
 import type { SharedUniforms } from './uniforms';
 
-/** What a surface is made of: 0 highway, 1 street, 2 paint, 3 concrete, 4 steel, 5 sleepers. */
+/** What a surface is made of. The shader tells them apart by number. */
 const HIGHWAY = 0;
 const STREET = 1;
-const PAINT = 2;
+const WHITE = 2;
 const CONCRETE = 3;
 const STEEL = 4;
 const SLEEPER = 5;
-const LANE = 0.25;
+const YELLOW = 6;
+
+/** Paint is kept in blocks this wide, and only the blocks close to the camera are drawn. */
+const BLOCK = 60;
+const PAINT_RANGE = 150;
+/** A strip between carriageways narrower than this has a concrete barrier in it. */
+const BARRIER = 0.16;
 
 const VERTEX = /* glsl */ `attribute float made; uniform float uRise; varying vec3 vP,vNn; varying float vM;
   void main(){ vec4 w=vec4(position,1.); vM=made; vNn=normal; w.y=mix(min(w.y,.9),w.y,max(uRise,.0)); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 /** The same colours as the road on the ground, so a bridge carries on where the land stops. */
-const FRAGMENT = /* glsl */ `uniform float uD; varying vec3 vP,vNn; varying float vM; ${NOISE} ${FOG}
-  void main(){ float px=uPx*distance(cameraPosition,vP)/uD, near=1.-smoothstep(.05,.2,px); vec3 n=normalize(vNn); if(!gl_FrontFacing&&abs(n.y)<.5) n=-n;
-    vec3 L=c_amb*(.72+.2*n.y)+c_sun*max(0.,dot(n,uDir))*.74, asph=c_asph*(.93+.12*vn(vP.xz*13.)*near), light=mix(c_road*.9,c_asph*1.25,.22); vec3 c;
-    if(vM<.5) c=mix(c_hw,mix(asph,c_hw,.06),smoothstep(0.,.8,near))*mix(L*1.12,vec3(dot(L,vec3(.33)))*1.2,.4);
-    else if(vM<1.5) c=mix(light,asph,near)*L*1.1;
+const FRAGMENT = /* glsl */ `uniform float uD; varying vec3 vP,vNn; varying float vM; ${NOISE} ${FOG} ${TARMAC}
+  void main(){ float px=uPx*distance(cameraPosition,vP)/uD, close=1.-smoothstep(.09,.34,px); vec3 n=normalize(vNn); if(!gl_FrontFacing&&abs(n.y)<.5) n=-n;
+    vec3 L=c_amb*(.72+.2*n.y)+c_sun*max(0.,dot(n,uDir))*.74, asph=tarmac(vP.xz,px); vec3 c;
+    if(vM<.5) c=mix(c_hw,asph,smoothstep(0.,.85,close))*mix(L*1.12,vec3(dot(L,vec3(.33)))*1.2,.4);
+    else if(vM<1.5) c=mix(farRoad(),asph,close)*L*1.1;
     else if(vM<2.5){ if(px>.07) discard; c=c_road*mix(1.,.62,uNight)*L*1.1; }
     else if(vM<3.5) c=mix(c_rock,c_road,.5)*L;
     else if(vM<4.5){ if(px>.09) discard; c=mix(vec3(.62,.65,.7),c_road,.25)*L*1.15; }
-    else { if(px>.05) discard; c=mix(c_rock,vec3(.34,.27,.25),.7)*L; }
+    else if(vM<5.5){ if(px>.05) discard; c=mix(c_rock,vec3(.34,.27,.25),.7)*L; }
+    else { if(px>.07) discard; c=vec3(.93,.66,.2)*mix(1.,.62,uNight)*L*1.1; }
     c=mix(c,mix(c_road,c_hw,1.-step(.5,vM)),uPlain);
-    c+=c_hw*uNight*(vM<.5?mix(.14,.02,near):vM<1.5?.04:.02); gl_FragColor=vec4(haze(c,vP),1.); }`;
+    if(vM<1.5) c=mix(c,vec3(1.,.63,.24)*(vM<.5?.95:.4),uNight*(1.-close)*.8); c+=c_hw*uNight*.02; gl_FragColor=vec4(haze(c,vP),1.); }`;
 
 type Point = readonly [x: number, h: number, z: number];
 
@@ -49,7 +57,7 @@ function findJunctions(roads: readonly Road[]) {
       else cells.set(key, [entry]);
     }),
   );
-  return (road: number, i: number) => {
+  const meets = (road: number, i: number) => {
     const { deck, roadClass } = roads[road];
     const at = deck[i];
     if (!at) return false;
@@ -68,114 +76,195 @@ function findJunctions(roads: readonly Road[]) {
         }
     return false;
   };
+  const known = roads.map(({ deck }) => new Int8Array(deck.length).fill(-1));
+  return (road: number, i: number) => {
+    const answers = known[road];
+    if (i < 0 || i >= answers.length) return false;
+    if (answers[i] < 0) answers[i] = meets(road, i) ? 1 : 0;
+    return answers[i] === 1;
+  };
 }
 
-/** Bridges at their real width, and lane markings that follow each road's true centre. */
-export function createRoadworks(land: SurveyedLand, uniforms: SharedUniforms, header: string) {
-  const position: number[] = [];
-  const normal: number[] = [];
-  const made: number[] = [];
-  const quad = (a: Point, b: Point, c: Point, d: Point, n: Point, kind: number) => {
+/** Flat pieces collected into one shape. */
+class Pieces {
+  private readonly position: number[] = [];
+  private readonly normal: number[] = [];
+  private readonly made: number[] = [];
+
+  quad(a: Point, b: Point, c: Point, d: Point, n: Point, kind: number) {
     for (const p of [a, b, c, c, b, d]) {
-      position.push(...p);
-      normal.push(...n);
-      made.push(kind);
+      this.position.push(...p);
+      this.normal.push(...n);
+      this.made.push(kind);
     }
-  };
+  }
+  build() {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.position), 3));
+    geometry.setAttribute('normal', new BufferAttribute(new Float32Array(this.normal), 3));
+    geometry.setAttribute('made', new BufferAttribute(new Float32Array(this.made), 1));
+    geometry.computeBoundingSphere();
+    return keepOnCard(geometry);
+  }
+}
+
+const UP: Point = [0, 1, 0];
+
+/** Bridges at their real width, barriers, rails, and everything painted on the roads. */
+export function createRoadworks(land: SurveyedLand, uniforms: SharedUniforms, header: string) {
+  const solid = new Pieces();
   const acrossAt = (deck: Road['deck'], i: number) => {
     const [a, b] = [deck[Math.max(0, i - 1)], deck[Math.min(deck.length - 1, i + 1)]];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [-(b[1] - a[1]) / length, (b[0] - a[0]) / length] as const;
   };
-  const strip = (deck: Road['deck'], i: number, from: number, to: number, lift: [number, number], n: Point, kind: number, share = 1) => {
-    const [p, q] = [deck[i], deck[i + 1]];
-    const [ax, ay] = acrossAt(deck, i);
-    const [bx, by] = acrossAt(deck, i + 1);
-    const end = [p[0] + (q[0] - p[0]) * share, p[1] + (q[1] - p[1]) * share, p[2] + (q[2] - p[2]) * share];
-    const at = (o: readonly number[], x: number, y: number, off: number, up: number): Point => [o[0] + x * off, o[2] + up, o[1] + y * off];
-    quad(at(p, ax, ay, from, lift[0]), at(end, bx, by, from, lift[0]), at(p, ax, ay, to, lift[1]), at(end, bx, by, to, lift[1]), n, kind);
+  /** A spot to the side of a road, as far above its deck as asked. */
+  const beside = (deck: Road['deck'], i: number, off: number, lift: number): Point => {
+    const [nx, ny] = acrossAt(deck, i);
+    return [deck[i][0] + nx * off, deck[i][2] + lift, deck[i][1] + ny * off];
   };
-  const up: Point = [0, 1, 0];
 
-  for (const { deck, halfWidth = 0.3, roadClass } of land.bridges) {
+  for (const { deck, halfWidth = 0.3, widths, roadClass } of land.bridges) {
     const kind = roadClass === 0 ? HIGHWAY : STREET;
+    const half = (i: number) => widths?.[i] ?? halfWidth;
     for (let i = 0; i + 1 < deck.length; i++) {
-      strip(deck, i, -halfWidth, halfWidth, [0.05, 0.05], up, kind);
+      const j = i + 1;
+      const strip = (from: (k: number) => number, to: (k: number) => number, low: number, high: number, n: Point, made: number) =>
+        solid.quad(beside(deck, i, from(i), low), beside(deck, j, from(j), low), beside(deck, i, to(i), high), beside(deck, j, to(j), high), n, made);
+      strip((k) => -half(k), half, 0.05, 0.05, UP, kind);
       const [nx, ny] = acrossAt(deck, i);
       for (const side of [-1, 1]) {
-        const edge = halfWidth * side;
-        strip(deck, i, edge, edge, [-0.1, 0.11], [nx * side, 0, ny * side], CONCRETE);
-        strip(deck, i, edge, edge - 0.03 * side, [0.11, 0.11], up, CONCRETE);
+        const edge = (k: number) => half(k) * side;
+        const inner = (k: number) => (half(k) - 0.03) * side;
+        strip(edge, edge, -0.1, 0.11, [nx * side, 0, ny * side], CONCRETE);
+        strip(inner, inner, 0.05, 0.11, [-nx * side, 0, -ny * side], CONCRETE);
+        strip(edge, inner, 0.11, 0.11, UP, CONCRETE);
       }
       // Pillars, wherever there's height enough to see them.
       const [x, y, h] = deck[i];
-      if (i % 5 !== 2 || h < 0.35) continue;
-      for (const off of halfWidth > 0.6 ? [-halfWidth * 0.55, halfWidth * 0.55] : [0]) {
+      if (i % 10 !== 4 || h - land.heightAt(x, y) < 0.35) continue;
+      for (const off of half(i) > 0.6 ? [-half(i) * 0.55, half(i) * 0.55] : [0]) {
         const [cx, cz, r] = [x + nx * off, y + ny * off, 0.07];
+        const foot = land.heightAt(cx, cz) - 0.2;
         for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
           const [sx, sz] = [cx + dx * r, cz + dz * r];
           const [ox, oz] = [-dz * r, dx * r];
-          quad([sx - ox, -0.2, sz - oz], [sx - ox, h - 0.05, sz - oz], [sx + ox, -0.2, sz + oz], [sx + ox, h - 0.05, sz + oz], [dx, 0, dz], CONCRETE);
+          solid.quad([sx - ox, foot, sz - oz], [sx - ox, h - 0.05, sz - oz], [sx + ox, foot, sz + oz], [sx + ox, h - 0.05, sz + oz], [dx, 0, dz], CONCRETE);
         }
       }
     }
   }
 
-  const isJunction = findJunctions(land.roads);
-  land.roads.forEach(({ deck, halfWidth = 0.3, roadClass }, road) => {
-    if (halfWidth < 0.2) return;
-    const lanes = Math.min(4, Math.floor((halfWidth - 0.06) / LANE));
-    const lift: [number, number] = [0.065, 0.065];
-    for (let i = 1; i + 2 < deck.length; i++) {
-      if (isJunction(road, i) || isJunction(road, i + 1)) continue;
-      const isTown = roadClass > 0 && land.urbanAt(deck[i][0], deck[i][1]) > 0.35;
-      // Zebra crossings go on the last stretch before a junction.
-      if (isTown && halfWidth < 0.75 && (isJunction(road, i - 1) || isJunction(road, i + 2))) {
-        for (let off = -halfWidth + 0.06; off < halfWidth - 0.05; off += 0.078) strip(deck, i, off, off + 0.036, lift, up, PAINT, 0.22);
-        continue;
-      }
-      if (halfWidth < 0.3) continue;
-      // A solid pair down the middle, and dashes between lanes.
-      const hasMedian = roadClass === 0 && halfWidth > MEDIAN;
-      if (!hasMedian)
-        for (const side of [-1, 1]) strip(deck, i, side * 0.018, side * 0.03, lift, up, PAINT);
-      if (roadClass === 2) continue;
-      for (let k = hasMedian ? 2 : 1; k < lanes; k++)
-        for (const side of [-1, 1]) strip(deck, i, side * k * LANE, side * (k * LANE + 0.013), lift, up, PAINT, 0.4);
+  // A concrete barrier down the middle of highways whose carriageways nearly touch.
+  for (const { deck, medians, roadClass } of land.roads) {
+    if (roadClass !== 0 || !medians) continue;
+    for (let i = 0; i + 2 < deck.length; i += 2) {
+      const j = i + 2;
+      if (!medians[i] || !medians[j] || medians[i] > BARRIER || medians[j] > BARRIER) continue;
+      const [nx, ny] = acrossAt(deck, i);
+      for (const side of [-1, 1]) solid.quad(beside(deck, i, side * 0.024, 0), beside(deck, j, side * 0.024, 0), beside(deck, i, side * 0.01, 0.1), beside(deck, j, side * 0.01, 0.1), [nx * side * 0.95, 0.3, ny * side * 0.95], CONCRETE);
+      solid.quad(beside(deck, i, -0.01, 0.1), beside(deck, j, -0.01, 0.1), beside(deck, i, 0.01, 0.1), beside(deck, j, 0.01, 0.1), UP, CONCRETE);
     }
-  });
+  }
 
   for (const { deck } of land.rails)
-    for (let i = 0; i + 1 < deck.length; i++) {
-      for (const side of [-1, 1]) strip(deck, i, side * 0.05, side * 0.06, [0.085, 0.085], up, STEEL);
+    for (let i = 0; i + 2 < deck.length; i += 2) {
+      const j = i + 2;
+      for (const side of [-1, 1]) solid.quad(beside(deck, i, side * 0.05, 0.055), beside(deck, j, side * 0.05, 0.055), beside(deck, i, side * 0.06, 0.055), beside(deck, j, side * 0.06, 0.055), UP, STEEL);
       // Five sleepers to a stretch, laid straight across.
-      const [p, q] = [deck[i], deck[i + 1]];
+      const [p, q] = [deck[i], deck[j]];
       const [nx, ny] = acrossAt(deck, i);
       for (let k = 0; k < 5; k++) {
         const t = (k + 0.5) / 5;
-        const [x, h, y] = [p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t + 0.068, p[1] + (q[1] - p[1]) * t];
+        const [x, h, y] = [p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t + 0.038, p[1] + (q[1] - p[1]) * t];
         const corner = (a: number, b: number): Point => [x + nx * a * 0.092 + ny * b * 0.016, h, y + ny * a * 0.092 - nx * b * 0.016];
-        quad(corner(-1, -1), corner(-1, 1), corner(1, -1), corner(1, 1), up, SLEEPER);
+        solid.quad(corner(-1, -1), corner(-1, 1), corner(1, -1), corner(1, 1), UP, SLEEPER);
       }
     }
 
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
-  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
-  geometry.setAttribute('made', new BufferAttribute(new Float32Array(made), 1));
-  const mesh = new Mesh(
-    geometry,
-    new ShaderMaterial({
-      uniforms,
-      vertexShader: VERTEX,
-      fragmentShader: header + FRAGMENT,
-      side: DoubleSide,
-      // Paint lies on the road, and the road on the ground. Nudge both towards the eye.
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -8,
-    }),
-  );
-  mesh.frustumCulled = false;
-  return mesh;
+  /* ── Paint ── */
+
+  const blocks = new Map<string, Pieces>();
+  const isJunction = findJunctions(land.roads);
+  land.roads.forEach((road, index) => {
+    const { deck, roadClass, halfWidth = 0.3, widths } = road;
+    // Paint hugs the ground, which may lean, but stays up on the deck of a bridge.
+    const isRaised = deck.map(([x, y, h]) => h > land.heightAt(x, y) + 0.06);
+    const spot = (i: number, off: number): Point => {
+      const [x, h, y] = beside(deck, i, off, 0.035);
+      return [x, isRaised[i] ? h + 0.025 : land.heightAt(x, y) + 0.02, y];
+    };
+    const stripes = paintRoad(road, {
+      isJunction: (i) => isJunction(index, i),
+      isTown: (i) => roadClass > 0 && land.urbanAt(deck[i][0], deck[i][1]) > 0.35,
+      isEdge: (i, side) => {
+        const [x, , y] = beside(deck, i, side * ((widths?.[i] ?? halfWidth) + 0.16), 0);
+        return isRaised[i] || land.roadAt(x, y) > 0.02;
+      },
+    });
+    for (const { paint, from, to, share, start, end, width } of stripes) {
+      // Where a highway splits, its middle runs over the grass between the two halves.
+      const isOff = [[from, start], [to, end]].some(([i, off]) => {
+        const [x, , y] = beside(deck, i, off, 0);
+        return !isRaised[i] && land.roadAt(x, y) > 0.02;
+      });
+      if (isOff) continue;
+      const key = `${Math.floor(deck[from][0] / BLOCK)},${Math.floor(deck[from][1] / BLOCK)}`;
+      const block = blocks.get(key) ?? new Pieces();
+      blocks.set(key, block);
+      const [a, c] = [spot(from, start), spot(from, start + width)];
+      const part = (p: Point, q: Point): Point => [p[0] + (q[0] - p[0]) * share, p[1] + (q[1] - p[1]) * share, p[2] + (q[2] - p[2]) * share];
+      block.quad(a, part(a, spot(to, end)), c, part(c, spot(to, end + width)), UP, paint === 'white' ? WHITE : YELLOW);
+    }
+  });
+
+  for (const { deck, halfWidth = 1.6 } of land.runways) {
+    const [p, q] = [deck[0], deck[deck.length - 1]];
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const [dx, dy] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
+    const block = new Pieces();
+    blocks.set(`runway ${p[0]},${p[1]}`, block);
+    const spot = (far: number, off: number): Point => {
+      const [x, y] = [p[0] + dx * far - dy * off, p[1] + dy * far + dx * off];
+      return [x, land.heightAt(x, y) + 0.025, y];
+    };
+    /** Split along the way, so long lines lie on the ground. */
+    const paint = (from: number, to: number, off: number, width: number) => {
+      const n = Math.ceil((to - from) / 1.6);
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [from + ((to - from) * k) / n, from + ((to - from) * (k + 1)) / n];
+        block.quad(spot(a, off), spot(b, off), spot(a, off + width), spot(b, off + width), UP, WHITE);
+      }
+    };
+    for (const side of [-1, 1]) paint(0.6, length - 0.6, side * (halfWidth - 0.1) - 0.03, 0.06);
+    for (let far = 8; far < length - 9; far += 3.6) paint(far, far + 2.2, -0.03, 0.06);
+    // Bars at each end, and the broad blocks that pilots aim for.
+    for (const at of [0.8, length - 3]) for (let k = 0; k < 6; k++) for (const side of [-1, 1]) paint(at, at + 2.2, side * (0.16 + k * 0.2) - 0.05, 0.11);
+    for (const at of [length * 0.2, length * 0.8 - 2]) for (const side of [-1, 1]) paint(at, at + 2, side * 0.62 - 0.17, 0.34);
+  }
+
+  const material = new ShaderMaterial({
+    uniforms,
+    vertexShader: VERTEX,
+    fragmentShader: header + FRAGMENT,
+    side: DoubleSide,
+    // Paint lies on the road, and the road on the ground. Nudge both towards the eye.
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8,
+  });
+  const group = new Group();
+  const structures = new Mesh(solid.build(), material);
+  structures.frustumCulled = false;
+  const painted = [...blocks.values()].map((b) => new Mesh(b.build(), material));
+  group.add(structures, ...painted);
+  return {
+    group,
+    update(camera: Vector3) {
+      for (const mesh of painted) {
+        const { center, radius } = mesh.geometry.boundingSphere!;
+        mesh.visible = center.distanceTo(camera) < radius + PAINT_RANGE;
+      }
+    },
+  };
 } // prettier-ignore

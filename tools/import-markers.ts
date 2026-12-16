@@ -68,8 +68,10 @@ const RULES: [RegExp, string, string | ((set: string) => string)][] = [
   [/keypad_safes/, 'safe', 'Safe'],
   [/atm_towables/, 'atm', 'Towable ATM'],
   [/world_atms/, 'cash', 'ATM'],
+  [/^big_banks$/, 'bank', 'Big bank'],
   [/banks$/, 'bank', 'Bank'],
   [/payday/, 'bank', 'Payday loan store'],
+  [/high_end_jewelry/, 'jewel', 'High-end jewelry store'],
   [/jewelry/, 'jewel', 'Jewelry store'],
   [/pawn_shops/, 'fence', 'Pawn shop'],
   [/_dropoff$/, 'fence', 'Drop-off'],
@@ -93,14 +95,20 @@ const RULES: [RegExp, string, string | ((set: string) => string)][] = [
   [/golf_courses/, 'game', 'Golf course'],
   [/fishing/, 'fish', 'Fishing spot'],
   [/region_bars/, 'food', 'Bar'],
-  [/cafes|juice/, 'food', 'Cafe or takeout'],
+  [/juice/, 'food', 'Juice bar'],
+  [/cafes/, 'food', 'Cafe or takeout'],
   [/kiosks/, 'food', 'Food kiosk'],
   [/street_food/, 'food', 'Food truck'],
   [/region_clubs/, 'sight', 'Club'],
   [/hair_beauty/, 'shop', 'Hair and beauty'],
   [/tattoos/, 'shop', 'Tattoo parlor'],
   [/electronics/, 'shop', 'Electronics'],
-  [/classified|formal|souvenir|thrift/, 'shop', 'Clothes'],
+  [/sportswear/, 'shop', 'Sportswear shop'],
+  [/footwear/, 'shop', 'Shoe shop'],
+  [/souvenir/, 'shop', 'Souvenir and swimwear shop'],
+  [/formal/, 'shop', 'Formal wear'],
+  [/thrift/, 'shop', 'Thrift store'],
+  [/casual/, 'shop', 'Street clothes'],
   [/^native_shops/, 'shop', 'Shop'],
   [/gas_stations/, 'garage', 'Gas station'],
   [/mod_shops/, 'garage', 'Mod shop'],
@@ -112,6 +120,10 @@ const RULES: [RegExp, string, string | ((set: string) => string)][] = [
   [/train_stations/, 'travel', 'Train station'],
   [/ferry/, 'travel', 'Ferry terminal'],
 ];
+/** Hair shops that only cut hair, according to their own signs. */
+const BARBERS = /P[eé]rez|Crosstown Cutz|Clip & Fade|Kurt's/;
+/** One shop can be listed under several kinds of clothes. */
+const CLOTHES = /Sportswear|Shoe|Souvenir|Formal|Thrift|Street clothes/;
 const norm = (s: string) =>
   s
     .toLowerCase()
@@ -141,7 +153,7 @@ for (const f of readdirSync(join(dir, 'data'))
       raw.push({
         id: 'i' + createHash('sha1').update(m.key).digest('hex').slice(0, 7),
         cat: rule[1],
-        label,
+        label: label === 'Hair and beauty' && BARBERS.test(name) ? 'Barber' : label,
         name,
         X: Math.round(m.x),
         Y: Math.round(m.y),
@@ -155,7 +167,8 @@ if (unknown.size) console.log('Skipped categories:', [...unknown].join(', '));
 // Drop exact repeats, then link markers to hand-written pins by name.
 const seen = new Set<string>();
 let list = raw.filter((m) => {
-  const k = `${m.cat}|${m.label}|${Math.round(m.X / 4)}|${Math.round(m.Y / 4)}`;
+  const kind = CLOTHES.test(m.label) ? 'Clothes' : m.label.replace('High-end jewelry', 'Jewelry').replace('Big bank', 'Bank').replace('Juice bar', 'Cafe or takeout'); // prettier-ignore
+  const k = `${m.cat}|${kind}|${Math.round(m.X / 4)}|${Math.round(m.Y / 4)}`;
   if (seen.has(k)) return false;
   seen.add(k);
   return true;

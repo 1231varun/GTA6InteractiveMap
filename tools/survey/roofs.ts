@@ -1,4 +1,4 @@
-import { traceFootprints } from '../../src/domain/footprints';
+import { traceFootprints } from './footprints';
 import type { Vec2 } from '../../src/domain/geometry';
 import { unevenness } from '../../src/domain/roof-forms';
 import type { RoofShape } from '../../src/domain/survey-format';

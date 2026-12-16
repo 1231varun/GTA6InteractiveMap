@@ -6,6 +6,8 @@ import { footingOf, openBuildings } from './survey-sites';
 import { plantTrees } from './survey-trees';
 import { SurveyedLand, type Survey } from './surveyed-land';
 
+/** A pond in the north-east, 60 m across. */
+const isPond = (i: number, j: number) => i >= 84 && i < 90 && j >= 10 && j < 16;
 /** A square kilometre: sea in the west, land in the east from x = 500, woods in its southern half. */
 function survey(): Survey {
   const base = { cell: 10, width: 100, height: 100 };
@@ -14,7 +16,7 @@ function survey(): Survey {
   const surface = new Uint8Array(base.width * base.height * SURFACE_LAYERS);
   for (let j = 0; j < base.height; j++)
     for (let i = 0; i < base.width; i++)
-      surface[(j * base.width + i) * SURFACE_LAYERS + SURFACE.shore] = Math.max(0, Math.min(255, 128 + ((i + 0.5) * 10 - 500) / 0.5)); // prettier-ignore
+      surface[(j * base.width + i) * SURFACE_LAYERS + SURFACE.shore] = isPond(i, j) ? 100 : Math.max(0, Math.min(255, 128 + ((i + 0.5) * 10 - 500) / 0.5)); // prettier-ignore
   const ground = new Uint8Array(cover.width * cover.height * COVER_LAYERS);
   for (let j = 20; j < 40; j++)
     for (let i = 20; i < 40; i++) ground[(j * cover.width + i) * COVER_LAYERS + COVER.forest] = 255;
@@ -22,8 +24,9 @@ function survey(): Survey {
     info: { corner: [0, 1000], base, cover, relief, levels: [], helipads: [], roofs: [] },
     base: surface,
     cover: ground,
-    relief: new Uint16Array(relief.width * relief.height).fill(400),
-    lines: [{ kind: 'highway', width: 24, points: [[100, 500], [900, 500]] }], // prettier-ignore
+    // Zero only at sea. A pond on the land keeps its height.
+    relief: Uint16Array.from({ length: relief.width * relief.height }, (_, i) => (i % relief.width < 10 ? 0 : 400)), // prettier-ignore
+    lines: [{ kind: 'highway', width: 24, points: [[100, 500], [900, 500]], halves: [12, 12], gaps: [1, 1] }], // prettier-ignore
     buildings: [],
   };
 }
@@ -43,6 +46,12 @@ describe('measured land', () => {
     expect(land.heightAt(...at(200, 700))).toBe(0);
     expect(land.heightAt(...at(800, 800))).toBeGreaterThan(3);
     expect(land.ashore(12.5, -3)).toEqual([12.5, -3]);
+  });
+
+  it('leaves a pond up in the hills where it is', () => {
+    const pond = at(870, 870);
+    expect(land.shoreAt(...pond)).toBeLessThan(0);
+    expect(land.heightAt(...pond)).toBeGreaterThan(3);
   });
 
   it('carries a highway over the water on a bridge that meets the road at both ends', () => {
