@@ -1,0 +1,188 @@
+import { CATEGORIES, GROUPS, SOURCES, TOTALS, type GroupId } from '../../data/catalogue';
+import { REGIONS } from '../../data/regions';
+import { EVERY_CHAPTER } from '../../application/guide';
+import { INTERIORS } from '../../domain/interiors';
+import { CATEGORIES as CATEGORY_IDS, IMPORT_SOURCE, type Category, type Pin } from '../../domain/pins';
+import type { Ui } from './context';
+import { $, each, esc, onClick } from './dom';
+import { badge, houseBadge } from './icons';
+import { bindRows, pinRow } from './pin-row';
+
+const OWN = 'My pins';
+/** Rows per region: a taste of each, or plenty once one is picked. */
+const ROWS = { all: 25, one: 400 };
+const number = (n: number) => n.toLocaleString('en-US');
+
+/** The side panel: filters, enterable buildings, the list and what 100% needs. */
+export class Panel {
+  private region = '';
+
+  constructor(private readonly ui: Ui) {
+    $('#tabs').addEventListener('click', (e) => this.showTab((e.target as HTMLElement).dataset.tab));
+    onClick(document, '#backup', () => {
+      ui.layout.makeRoom();
+      ui.actions.openBackup();
+    });
+    onClick(document, '#addpin', () => {
+      ui.layout.makeRoom();
+      ui.actions.askForSpot('Tap the map to add a pin', (at) => {
+        if (ui.guide.settings.inside) ui.actions.setInside(false);
+        const pin = ui.guide.addPin(at);
+        ui.actions.openPin(pin, false);
+        const name = ui.card.field<HTMLInputElement>('name');
+        name.focus();
+        name.select();
+      });
+    });
+    this.render();
+  }
+
+  private showTab(name?: string) {
+    if (!name) return;
+    each($('#tabs'), '[data-tab]', (tab) => {
+      const active = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', String(active));
+      $(`#tab-${tab.dataset.tab}`).hidden = !active;
+    });
+  }
+
+  render() {
+    const { guide } = this.ui;
+    const pins = guide.pins;
+    this.renderFilters(pins);
+    this.renderInteriors(pins);
+    this.renderList(pins.filter((p) => guide.isShown(p)));
+    this.renderTotals();
+    const found = guide.foundCount;
+    $('#progress span').textContent = `${number(found)} of ${number(pins.length)} pins found`;
+    $('#progress i').style.width = `${(found / pins.length) * 100}%`;
+  }
+
+  private renderFilters(pins: Pin[]) {
+    const { guide } = this.ui;
+    const { off, chapter, hideFound, story, labels } = guide.settings;
+    const totals = new Map<Category, { all: number; found: number }>();
+    for (const pin of pins) {
+      const t = totals.get(pin.cat) ?? { all: 0, found: 0 };
+      t.all++;
+      if (guide.isFound(pin)) t.found++;
+      totals.set(pin.cat, t);
+    }
+    const inGroup = (id: GroupId) =>
+      CATEGORY_IDS.filter((c) => CATEGORIES[c].g === id && (c !== 'mine' || totals.has(c)));
+    const row = (c: Category) => {
+      const { all, found } = totals.get(c) ?? { all: 0, found: 0 };
+      return `<button class="cat" data-c="${c}" aria-pressed="${!off[c]}">${badge(c)}${CATEGORIES[c].name}<em>${found}/${all}</em></button>`;
+    };
+    const groups = GROUPS.map(({ id, name, color }) => {
+      const some = inGroup(id).some((c) => !off[c]);
+      return `<div class="group" style="--c:${color}"><button class="gh" data-g="${id}">${name}<span>${some ? 'Hide' : 'Show'}</span></button>${inGroup(id).map(row).join('')}</div>`;
+    });
+    const chapters = [1, 2, 3, 4, EVERY_CHAPTER].map(
+      (n) =>
+        `<option value="${n}" ${chapter === n ? 'selected' : ''}>${n === EVERY_CHAPTER ? 'Show everything' : `Chapter ${n}`}</option>`,
+    );
+    const later = pins.filter((p) => guide.isAhead(p)).length;
+    const tick = (key: string, on: boolean, text: string) =>
+      `<label><input type="checkbox" data-s="${key}" ${on ? 'checked' : ''}>${text}</label>`;
+    const tab = $('#tab-filters');
+    const scroll = tab.scrollTop;
+    const [name, url] = SOURCES[IMPORT_SOURCE];
+    tab.innerHTML = `<div class="quick"><button data-all="show">Show all</button><button data-all="hide">Hide all</button></div>
+      ${groups.join('')}
+      <p class="note" style="margin-bottom:12px">Extra marker names and positions come from <a href="${url}" target="_blank" rel="noreferrer">${esc(name)}</a>, fitted to this map.</p>
+      <div class="set">
+        <label>My chapter<select data-s="chapter">${chapters.join('')}</select></label>
+        ${later ? `<p class="note">${later} pins are hidden until you reach later chapters.</p>` : ''}
+        ${tick('hideFound', hideFound, "Hide what I've found")}${tick('story', story, 'Show story spoilers')}${tick('labels', labels, 'Show place names')}
+      </div>`;
+    tab.scrollTop = scroll;
+
+    onClick(tab, '[data-c]', ({ dataset }) =>
+      guide.toggleCategories([dataset.c as Category], !off[dataset.c!]),
+    );
+    onClick(tab, '[data-g]', ({ dataset }) => {
+      const members = inGroup(dataset.g as GroupId);
+      guide.toggleCategories(
+        members,
+        members.some((c) => !off[c]),
+      );
+    });
+    onClick(tab, '[data-all]', ({ dataset }) => guide.toggleCategories(CATEGORY_IDS, dataset.all === 'hide'));
+    each(tab, '[data-s]', (field) =>
+      field.addEventListener('change', () => {
+        const key = field.dataset.s!;
+        guide.set({
+          [key]:
+            field instanceof HTMLInputElement ? field.checked : Number((field as HTMLSelectElement).value),
+        });
+      }),
+    );
+  }
+
+  private renderInteriors(pins: Pin[]) {
+    const { guide, actions } = this.ui;
+    const { inside, offIn } = guide.settings;
+    const kinds = Object.entries(INTERIORS).map(([key, kind]) => ({
+      key,
+      ...kind,
+      count: pins.filter((p) => p.interior === key).length,
+    }));
+    const rows = kinds.map(
+      (k) =>
+        `<button class="cat" data-k="${k.key}" aria-pressed="${!offIn[k.key]}" style="--c:${k.color}">${houseBadge}${k.name}<em>${k.count}</em></button>`,
+    );
+    const tab = $('#tab-inside');
+    tab.innerHTML = `<p>${kinds.reduce((sum, k) => sum + k.count, 0)} places you can walk into, modelled in 3D. Tap a building to open it.</p>
+      <div class="act"><button class="main" data-go-inside aria-pressed="${!inside}">${inside ? 'Back to all pins' : 'Show the buildings'}</button></div>
+      ${rows.join('')}
+      <p class="note" style="margin-top:10px">Chosen by the kind of place, such as shops, bars and banks. Nobody has an official list, and players count between 385 and 1,563 enterable buildings, so some will be missing. The models are simple stand-ins, not copies of the real buildings.</p>`;
+    onClick(tab, '[data-go-inside]', () => actions.setInside(!inside));
+    onClick(tab, '[data-k]', ({ dataset }) => {
+      guide.toggleInterior(dataset.k!);
+      if (!guide.settings.inside) actions.setInside(true);
+    });
+  }
+
+  private renderList(shown: Pin[]) {
+    const { guide } = this.ui;
+    const byRegion = new Map<string, Pin[]>([...REGIONS.map((r) => r.name), OWN].map((name) => [name, []]));
+    for (const pin of shown) {
+      const region = guide.regionOf(pin);
+      if (!this.region || region === this.region) byRegion.get(region)!.push(pin);
+    }
+    const most = this.region ? ROWS.one : ROWS.all;
+    const sections = [...byRegion].filter(([, list]) => list.length).map(([name, list]) => {
+      const more = list.length - most;
+      const hint = this.region ? `Showing the first ${most}. Turn off some filters to see the rest.` : `${more} more. Pick this region above to see them.`;
+      return `<h3 class="region">${name} (${list.length})</h3>${list.slice(0, most).map((p) => pinRow(this.ui, p)).join('')}${more > 0 ? `<p class="note">${hint}</p>` : ''}`;
+    }); // prettier-ignore
+    const options = REGIONS.map(
+      ({ name }) => `<option ${name === this.region ? 'selected' : ''}>${name}</option>`,
+    );
+    const tab = $('#tab-list');
+    tab.innerHTML = `<select aria-label="Region"><option value="">Every region</option>${options.join('')}</select>
+      ${sections.join('') || '<p class="note" style="margin-top:12px">Nothing matches. Turn on more filters to fill this list.</p>'}`;
+    $<HTMLSelectElement>('select', tab).addEventListener('change', (e) => {
+      this.region = (e.target as HTMLSelectElement).value;
+      this.renderList(guide.pins.filter((p) => guide.isShown(p)));
+    });
+    bindRows(this.ui, tab);
+  }
+
+  private renderTotals() {
+    const { guide, renderer, toast } = this.ui;
+    const rows = TOTALS.map(
+      ([name, total, needed, how, category]) =>
+        `<div class="total"><h3>${name}<button data-only="${category}">Show on map</button></h3><dl><dt>In the game</dt><dd>${total}</dd><dt>Needed</dt><dd>${needed}</dd></dl><p>${how}</p></div>`,
+    );
+    const tab = $('#tab-totals');
+    tab.innerHTML = `<p class="note">What the game counts, according to ConquestCapped. Totals can differ a little from the pins here, because sources count some items differently.</p>${rows.join('')}`;
+    onClick(tab, '[data-only]', ({ dataset }) => {
+      const only = dataset.only as Category;
+      guide.set({ off: Object.fromEntries(CATEGORY_IDS.map((c) => [c, c !== only])) });
+      renderer.home();
+      toast.notify(`Showing only ${CATEGORIES[only].name.toLowerCase()}`);
+    });
+  }
+}

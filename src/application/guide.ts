@@ -1,0 +1,288 @@
+import { fitsFrame } from './positions';
+import type { Vec2 } from '../domain/geometry';
+import type { MapFrame } from '../domain/frames';
+import type { Category, Pin } from '../domain/pins';
+import type { Places, Region } from '../domain/places';
+import {
+  mergeProgress,
+  parseProgress,
+  restamp,
+  stampKey,
+  type OwnPin,
+  type Progress,
+  type ProgressKind,
+} from '../domain/progress';
+import type { Projection } from '../domain/projection';
+import { search, type Searchable } from '../domain/search';
+import { Emitter } from './emitter';
+import type { Clock, ProgressSync, Settings, StateRepository } from './ports';
+
+export const EVERY_CHAPTER = 5;
+/** Busy everyday categories that start switched off, so the first view isn't buried. */
+const QUIET: Category[] = ['event', 'flight', 'store', 'food', 'shop', 'garage', 'cash'];
+
+export const defaultSettings = (): Settings => ({
+  off: Object.fromEntries(QUIET.map((c) => [c, true])),
+  offIn: {},
+  hideFound: false,
+  story: false,
+  labels: true,
+  chapter: EVERY_CHAPTER,
+  time: 'dusk',
+  mode: '2d',
+  style: 'scenic',
+  inside: false,
+  base: '',
+  returnTo: '',
+  maps: [],
+  patches: false,
+  soft: true,
+  view: null,
+});
+
+export interface GuideDependencies {
+  pins: Pin[];
+  places: Places;
+  regions: Region[];
+  categoryNames: Record<Category, string>;
+  projection: Projection;
+  repository: StateRepository;
+  sync: ProgressSync;
+  clock: Clock;
+}
+
+/** The guide itself: every pin, what the user has done with it, and what should be showing. */
+export class Guide {
+  readonly events = new Emitter<'progress' | 'filters' | 'frame'>();
+  readonly settings: Settings;
+  private progress: Progress;
+  private readonly byId: Map<string, Pin>;
+  private own: Pin[] = [];
+  private frame: MapFrame | null = null;
+  private positions = new Map<string, Vec2>();
+
+  constructor(private readonly deps: GuideDependencies) {
+    const { settings, progress } = deps.repository.load();
+    this.settings = { ...defaultSettings(), ...settings };
+    this.progress = progress;
+    this.byId = new Map(deps.pins.map((p) => [p.id, p]));
+    this.refreshOwn();
+  }
+
+  async startSync() {
+    await this.deps.sync.start((remote) => {
+      const { merged, localIsNewer, remoteIsNewer } = mergeProgress(this.progress, remote);
+      if (remoteIsNewer) this.replaceProgress(merged);
+      return localIsNewer ? this.progress : null;
+    });
+  }
+
+  /* ── Reading ── */
+
+  get pins(): Pin[] {
+    return [...this.deps.pins, ...this.own];
+  }
+  get synced() {
+    return this.deps.sync.active;
+  }
+  get foundCount() {
+    return this.pins.filter((p) => this.isFound(p)).length;
+  }
+  find(id: string) {
+    return this.byId.get(id) ?? this.own.find((p) => p.id === id);
+  }
+  isFound(pin: Pin) {
+    return !!this.progress.found[pin.id];
+  }
+  isMasked(pin: Pin) {
+    return !!pin.story && !this.settings.story;
+  }
+  isMoved(pin: Pin) {
+    return pin.id in this.progress.moved;
+  }
+  noteFor(pin: Pin) {
+    return this.progress.notes[pin.id] ?? '';
+  }
+  placeName(pin: Pin) {
+    return this.deps.places[pin.place]?.name ?? 'My pin';
+  }
+  regionOf(pin: Pin) {
+    return this.deps.regions.find((r) => r.places.has(pin.place))?.name ?? 'My pins';
+  }
+  isAhead(pin: Pin) {
+    return (pin.chapter ?? 0) > this.settings.chapter;
+  }
+  isShown(pin: Pin) {
+    const { inside, off, offIn, hideFound } = this.settings;
+    const wanted = inside ? !!pin.interior && !offIn[pin.interior] : !off[pin.cat];
+    return wanted && !(hideFound && this.isFound(pin)) && !this.isAhead(pin);
+  }
+  /** Whether the pin only sits roughly in the right area on the current map. */
+  isRough(pin: Pin) {
+    return !this.isMoved(pin) && (!!pin.approximate || (!!this.frame && !pin.game && pin.cat !== 'mine'));
+  }
+
+  search(query: string, limit = 40) {
+    const { places, categoryNames } = this.deps;
+    const items: Searchable<{ pin: Pin } | { place: string }>[] = [
+      ...Object.entries(places).map(([key, p]) => ({ value: { place: key }, name: p.name, boost: 1.1 })),
+      ...this.pins
+        .filter((p) => !this.isMasked(p))
+        .map((p) => ({
+          value: { pin: p },
+          name: p.name,
+          text: `${this.placeName(p)} ${categoryNames[p.cat]} ${p.label ?? ''} ${p.description}`,
+        })),
+    ];
+    return search(items, query, limit);
+  }
+
+  /* ── Where things are on the current base map ── */
+
+  /** Pass null for the drawn map. */
+  useFrame(frame: MapFrame | null) {
+    this.frame = frame;
+    this.positions.clear();
+    this.events.emit('frame');
+  }
+  positionOf(pin: Pin): Vec2 {
+    const moved = this.progress.moved[pin.id];
+    if (!this.frame) return moved ? [moved[0], moved[1]] : [pin.x, pin.y];
+    const known = this.positions.get(pin.id);
+    if (known) return known;
+    const { projection } = this.deps;
+    const game: Vec2 = moved
+      ? moved.length > 3
+        ? [moved[2], moved[3]]
+        : projection.toGame([moved[0], moved[1]])
+      : (pin.game ?? projection.toGame([pin.x, pin.y]));
+    const at = this.frame.toMap(game);
+    this.positions.set(pin.id, at);
+    return at;
+  }
+  positionOfPlace(key: string): Vec2 {
+    const p = this.deps.places[key];
+    return this.frame ? this.frame.toMap(p.g ?? this.deps.projection.toGame([p.x, p.y])) : [p.x, p.y];
+  }
+  /** Game coordinates of a spot on the current map, and back. They survive a change of base map. */
+  gameAt(at: Vec2): Vec2 {
+    return (this.frame ?? this.deps.projection).toGame(at);
+  }
+  mapAt(game: Vec2): Vec2 {
+    return (this.frame ?? this.deps.projection).toMap(game);
+  }
+  /** Drawn-map coordinates first, then game coordinates if this map gave them to us. */
+  private toSaved(at: Vec2): number[] {
+    return fitsFrame(this.frame, this.deps.projection, at);
+  }
+
+  /* ── Changing progress ── */
+
+  toggleFound(pin: Pin) {
+    if (this.isFound(pin)) delete this.progress.found[pin.id];
+    else this.progress.found[pin.id] = 1;
+    this.changed('found', pin.id);
+  }
+  setNote(pin: Pin, text: string) {
+    if (text.trim()) this.progress.notes[pin.id] = text;
+    else delete this.progress.notes[pin.id];
+    this.changed('note', pin.id, false);
+  }
+  move(pin: Pin, at: Vec2) {
+    this.progress.moved[pin.id] = this.toSaved(at);
+    this.positions.delete(pin.id);
+    this.changed('move', pin.id);
+  }
+  resetPosition(pin: Pin) {
+    delete this.progress.moved[pin.id];
+    this.positions.delete(pin.id);
+    this.changed('move', pin.id);
+  }
+  addPin(at: Vec2): Pin {
+    const [x, y, X, Y] = this.toSaved(at);
+    const pin: OwnPin = {
+      id: `my-${this.deps.clock.now()}`,
+      name: 'New pin',
+      x,
+      y,
+      ...(X === undefined ? {} : { g: [X, Y] }),
+    };
+    this.progress.custom.push(pin);
+    delete this.settings.off.mine;
+    this.changed('own', pin.id);
+    return this.find(pin.id)!;
+  }
+  renamePin(pin: Pin, name: string) {
+    const own = this.progress.custom.find((p) => p.id === pin.id);
+    if (!own) return;
+    own.name = pin.name = name.trim() || 'My pin';
+    this.changed('own', pin.id, false);
+  }
+  deletePin(pin: Pin) {
+    this.progress.custom = this.progress.custom.filter((p) => p.id !== pin.id);
+    delete this.progress.found[pin.id];
+    delete this.progress.notes[pin.id];
+    delete this.progress.moved[pin.id];
+    this.changed('own', pin.id);
+  }
+
+  /* ── Filters and settings ── */
+
+  set(change: Partial<Settings>) {
+    Object.assign(this.settings, change);
+    this.save();
+    this.events.emit('filters');
+  }
+  toggleCategories(categories: readonly Category[], hidden: boolean) {
+    for (const c of categories) this.settings.off[c] = hidden;
+    this.set({});
+  }
+  toggleInterior(kind: string) {
+    this.settings.offIn[kind] = !this.settings.offIn[kind];
+    this.set({});
+  }
+  /** Saves without telling the interface to redraw. */
+  save() {
+    this.deps.repository.save(this.settings, this.progress);
+  }
+
+  /* ── Backup ── */
+
+  exportBackup() {
+    return JSON.stringify({ app: 'afterglow', ...this.progress });
+  }
+  /** Returns false if the text isn't an Afterglow backup. */
+  importBackup(text: string) {
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return false;
+    }
+    const app = (data as { app?: unknown } | null)?.app;
+    if (app !== 'afterglow' && app !== 'saltline') return false;
+    this.replaceProgress(restamp(parseProgress(data), this.deps.clock.now()));
+    this.deps.sync.push(this.progress);
+    return true;
+  }
+
+  private changed(kind: ProgressKind, id: string, redraw = true) {
+    this.progress.stamp[stampKey(kind, id)] = this.deps.clock.now();
+    this.refreshOwn();
+    this.save();
+    this.deps.sync.push(this.progress);
+    if (redraw) this.events.emit('progress');
+  }
+  private replaceProgress(progress: Progress) {
+    this.progress = progress;
+    this.positions.clear();
+    this.refreshOwn();
+    this.save();
+    this.events.emit('progress');
+  }
+  private refreshOwn() {
+    this.own = this.progress.custom.map((p) => ({
+      id: p.id, cat: 'mine', name: p.name, x: p.x, y: p.y, game: p.g, place: '', description: '', steps: [], sources: [],
+    })); // prettier-ignore
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.claude/
+.env*
+
+# Local map files. Large, and made by other people, so they stay out of Git.
+# Afterglow finds them here when you run it on this computer. See docs/data-sources.md.
+/tiles/
+/photos/

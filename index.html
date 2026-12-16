@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Afterglow: a field guide to Leonida</title>
+    <meta
+      name="claude:search"
+      content="Afterglow is an unofficial fan guide and map for exploring Leonida in GTA 6. It is an original 2D and 3D map in sunset colours with searchable pins, filters, step-by-step notes, enterable 3D buildings and progress tracking."
+    />
+    <meta
+      name="description"
+      content="An unofficial field guide and 2D/3D map for exploring Leonida in GTA 6."
+    />
+    <meta name="theme-color" content="#11142b" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff8a5c'/%3E%3Cg fill='none' stroke='%2311142b' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M16 38a16 16 0 0 1 32 0M8 48c8-6 16 6 24 0s16 6 24 0'/%3E%3C/g%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main id="stage">
+      <canvas
+        id="gl"
+        tabindex="0"
+        aria-label="Map of Leonida. Drag to move, scroll to zoom, right-drag to tilt."
+      ></canvas>
+      <div id="labels"></div>
+      <div id="pins"></div>
+    </main>
+
+    <aside id="panel" aria-label="Guide">
+      <header>
+        <svg viewBox="0 0 120 64" aria-hidden="true">
+          <g fill="none" stroke="#11142b" stroke-width="5" stroke-linecap="round">
+            <path d="M27 43a33 33 0 0 1 66 0" />
+            <path d="M39 43a21 21 0 0 1 42 0" opacity=".55" />
+            <path d="M8 53c9-7 17 7 26 0s17 7 26 0 17 7 26 0 17 7 26 0" />
+          </g>
+        </svg>
+        <div>
+          <h1>Afterglow</h1>
+          <p>Unofficial field guide to Leonida</p>
+        </div>
+        <button id="fold" class="icon" aria-expanded="true" aria-controls="panel-body" title="Hide the panel">
+          ‹
+        </button>
+      </header>
+      <div id="panel-body">
+        <div id="search">
+          <input
+            id="q"
+            type="search"
+            placeholder="Search places, guns, cards"
+            autocomplete="off"
+            aria-label="Search the guide"
+          />
+          <ul id="results" hidden></ul>
+        </div>
+        <nav id="tabs" role="tablist">
+          <button role="tab" data-tab="filters" aria-selected="true">Filters</button>
+          <button role="tab" data-tab="inside" aria-selected="false">Go inside</button>
+          <button role="tab" data-tab="list" aria-selected="false">List</button>
+          <button role="tab" data-tab="totals" aria-selected="false">100%</button>
+        </nav>
+        <div id="tab-filters" class="tab"></div>
+        <div id="tab-inside" class="tab" hidden></div>
+        <div id="tab-list" class="tab" hidden></div>
+        <div id="tab-totals" class="tab" hidden></div>
+        <footer>
+          <div id="progress">
+            <span></span>
+            <div class="bar"><i></i></div>
+          </div>
+          <div class="row">
+            <button id="addpin">Add my own pin</button><button id="backup">Back up</button>
+          </div>
+          <input id="file" type="file" accept="application/json,.json" hidden />
+          <input id="mapfile" type="file" accept="image/*,.pdf" hidden />
+        </footer>
+      </div>
+    </aside>
+
+    <section id="card" aria-live="polite" hidden></section>
+
+    <div id="view">
+      <div class="seg" role="group" aria-label="View">
+        <button data-mode="2d" aria-pressed="true">2D</button
+        ><button data-mode="3d" aria-pressed="false">3D</button
+        ><button id="insidebtn" aria-pressed="false">Go inside</button>
+      </div>
+      <div class="seg" id="times" role="group" aria-label="Time of day">
+        <button data-time="day" aria-pressed="false">Day</button
+        ><button data-time="dusk" aria-pressed="true">Dusk</button
+        ><button data-time="night" aria-pressed="false">Night</button>
+      </div>
+    </div>
+    <div id="layers">
+      <button id="layersbtn" aria-expanded="false" aria-controls="layersmenu">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 4l8 4.5-8 4.5-8-4.5zM4 12.5l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span>Map</span>
+      </button>
+      <div id="layersmenu" role="radiogroup" aria-label="Map style" hidden></div>
+    </div>
+    <div id="nav">
+      <button id="compass" title="Face north" aria-label="Face north">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3l4 9H8z" fill="#ff7a5c" />
+          <path d="M12 21l-4-9h8z" fill="#b9b7d6" />
+        </svg>
+      </button>
+      <button id="zin" aria-label="Zoom in">+</button>
+      <button id="zout" aria-label="Zoom out">−</button>
+      <button id="homeview" title="Show the whole state" aria-label="Show the whole state">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+        </svg>
+      </button>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
