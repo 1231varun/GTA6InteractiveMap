@@ -100,6 +100,8 @@ ${isHidden ? '<meta name="robots" content="noindex">' : `<link rel="canonical" h
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${ICON}">
+<link rel="manifest" href="${root}manifest.webmanifest">
+<link rel="apple-touch-icon" href="${root}icons/apple-touch-icon.png">
 <style>@font-face{font-family:Afterglow;src:url(${root}guides/display.woff2) format('woff2');font-weight:800;font-display:swap}${CSS}</style>
 ${isHidden ? '' : [breadcrumbs, ...schema].map(json).join('\n')}
 </head>

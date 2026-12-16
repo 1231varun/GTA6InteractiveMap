@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && tsx tools/build-pages.ts",
+    "build": "tsc --noEmit && vite build && tsx tools/build-pages.ts && tsx tools/build-offline.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

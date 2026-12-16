@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GUIDE_TOPICS, REGION_PAGES } from '../../data/guide-topics';
 import { REGIONS } from '../../data/regions';
@@ -50,6 +50,11 @@ describe('guide pages', () => {
         if (/^(https?|data):/.test(href) && !href.startsWith(SITE.url)) continue;
         const url = new URL(href, base);
         const [address, hash] = [url.origin + url.pathname, url.hash.slice(1)];
+        if (/\.(png|webmanifest)$/.test(address)) {
+          const file = new URL(`../../../public/${address.slice(SITE.url.length)}`, import.meta.url);
+          expect(existsSync(file), `${path} links to ${href}`).toBe(true);
+          continue;
+        }
         if (address === SITE.url) {
           if (hash) expect(ids.has(hash.replace('pin=', ''))).toBe(true);
           continue;

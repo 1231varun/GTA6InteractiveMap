@@ -9,7 +9,7 @@ An unofficial field guide and 2D/3D interactive map for exploring Leonida in GTA
 - 3D cities, with 703 places you can walk into
 - Your own map images, or map tiles kept on this computer, as extra layers
 - [Guide pages](https://1231varun.github.io/GTA6InteractiveMap/guides/) for guns, safe codes, rare cars and more, each linked to its spot on the map
-- Works on phones, offline, and as a single file
+- Works offline after the first visit, and can be added to a phone's home screen
 
 ## Run it
 
@@ -60,6 +60,12 @@ Then open <http://localhost:5173>.
 ## Publishing
 
 Every push to `main` runs the checks, then updates the site on GitHub Pages. To turn this on once, go to **Settings → Pages** in the GitHub repo and set **Source** to **GitHub Actions**.
+
+### The offline copy
+
+- After the first visit, the site keeps a copy of itself (about 2 MB) on the visitor's device. `npm run build` writes the list of files and their fingerprints to `dist/sw.js`.
+- An update is only used once every file matches its fingerprint, so nobody gets a mix of old and new. Visitors are then asked to reload.
+- It's switched off on `localhost`, so it never hides your changes while you work.
 
 ### Being found by search engines
 

@@ -17,6 +17,10 @@ export default ts.config(
   prettier,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   {
+    files: ['tools/service-worker.js'],
+    languageOptions: { globals: { ...globals.serviceworker, __FILES__: 'readonly' } },
+  },
+  {
     // Passing a method around on its own loses its object, which only fails once someone clicks it.
     files: ['src/**/*.ts', 'tools/**/*.ts'],
     ignores: ['**/*.test.ts'],

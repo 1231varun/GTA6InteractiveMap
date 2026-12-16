@@ -2,6 +2,8 @@ import '@fontsource/sofia-sans-extra-condensed/latin-600.css';
 import '@fontsource/sofia-sans-extra-condensed/latin-800.css';
 import './adapters/ui/style.css';
 import { CanvasImageDecoder } from './adapters/images/canvas-image-decoder';
+import { InstallPrompt } from './adapters/offline/install-prompt';
+import { OfflineCopy } from './adapters/offline/offline-copy';
 import { IndexedDbImages } from './adapters/storage/indexed-db-images';
 import { LocalStorageState } from './adapters/storage/local-storage-state';
 import { HostedPageSync } from './adapters/sync/hosted-page-sync';
@@ -27,6 +29,8 @@ import { buildWorldWithInteriors, categoryNames, places, projection } from './gu
 
 async function start() {
   const welcome = new Welcome();
+  // Browsers offer this early, so listen before the slow part starts.
+  const installer: InstallPrompt = new InstallPrompt(() => welcome.refreshInstall(installer));
   const quality = detectQuality();
   const library = new DevServerMapLibrary(BUILDING_SHADES);
   const { tileSets, photos } = await library.load();
@@ -94,6 +98,7 @@ async function start() {
 
   await new App(guide, maps, renderer, toast).start();
   welcome.finish();
+  void new OfflineCopy(toast, () => welcome.showSaved(installer)).start();
   if (import.meta.env.DEV) Object.assign(window, { afterglow: { guide, maps, renderer } });
 }
 

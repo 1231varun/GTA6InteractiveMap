@@ -59,6 +59,10 @@ Tile maps are flat pictures, so the 3D view reads the buildings off them:
 3. `skyline.ts` guesses a height from its size and the part of town. The maps don't record real heights.
 4. `tile-buildings.ts` raises the outline into a building.
 
+## Working offline
+
+`tools/service-worker.js` runs in the visitor's browser and answers from the saved copy first. `tools/build-offline.ts` fills in its file list as the last step of a build, so it must run after everything else has been written. `src/adapters/offline` registers it and handles installing. If saving fails, the site carries on as normal.
+
 ## Drawing quickly
 
 - Buildings and trees are instanced and split into chunks. Chunks off screen are skipped, and distant ones use simpler shapes.

@@ -43,6 +43,9 @@
       }
     </script>
     <meta name="theme-color" content="#11142b" />
+    <meta name="apple-mobile-web-app-title" content="Afterglow" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff8a5c'/%3E%3Cg fill='none' stroke='%2311142b' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M16 38a16 16 0 0 1 32 0M8 48c8-6 16 6 24 0s16 6 24 0'/%3E%3C/g%3E%3C/svg%3E"
@@ -124,6 +127,7 @@
           you find them. Your progress stays in your browser, and there's nothing to sign up for.
         </p>
         <p id="welcome-status" role="status">Drawing the map…</p>
+        <p id="welcome-offline" hidden></p>
         <h3>Read the guides</h3>
         <ul>
           <li><a href="guides/named-guns/">Named guns</a></li>
@@ -145,6 +149,7 @@
           <a href="credits/">Credits and licences</a>
         </p>
         <button id="welcome-close" hidden>Back to the map</button>
+        <button id="welcome-install" hidden>Install Afterglow</button>
       </div>
     </section>
 
