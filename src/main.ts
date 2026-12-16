@@ -31,6 +31,7 @@ async function start() {
   const welcome = new Welcome();
   // Browsers offer this early, so listen before the slow part starts.
   const installer: InstallPrompt = new InstallPrompt(() => welcome.refreshInstall(installer));
+  await welcome.appear();
   const quality = detectQuality();
   const library = new DevServerMapLibrary(BUILDING_SHADES);
   const { tileSets, photos } = await library.load();

@@ -61,6 +61,22 @@ describe('guide', () => {
     expect(guide.pins.some((p) => guide.isShown(p))).toBe(false);
   });
 
+  it('shows one topic by itself without touching your filters', () => {
+    const guide = create([pin('a'), pin('b', { cat: 'card' }), pin('c', { cat: 'safe' })]);
+    const shown = () => guide.pins.filter((p) => guide.isShown(p)).map((p) => p.id).join(''); // prettier-ignore
+    guide.set({ off: { card: true } });
+    expect(shown()).toBe('ac');
+    guide.showOnly('Cards', ['card']);
+    expect(shown()).toBe('b');
+    expect(guide.showingOnly).toBe('Cards');
+    guide.showEverything();
+    expect(shown()).toBe('ac');
+    guide.showOnly('Cards', ['card']);
+    guide.toggleCategories(['safe'], true);
+    expect(shown()).toBe('a');
+    expect(guide.showingOnly).toBe('');
+  });
+
   it('keeps story pins out of search until spoilers are on', () => {
     const guide = create([pin('secret', { name: 'Secret car', story: true })]);
     expect(guide.search('secret')).toHaveLength(0);

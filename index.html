@@ -50,6 +50,16 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff8a5c'/%3E%3Cg fill='none' stroke='%2311142b' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M16 38a16 16 0 0 1 32 0M8 48c8-6 16 6 24 0s16 6 24 0'/%3E%3C/g%3E%3C/svg%3E"
     />
+    <noscript>
+      <style>
+        #splash {
+          display: none !important;
+        }
+        #intro {
+          display: block !important;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <main id="stage">
@@ -107,7 +117,7 @@
           </div>
           <div class="row">
             <button id="addpin">Add my own pin</button><button id="backup">Back up</button
-            ><button id="about">Guides</button>
+            ><button id="about">About</button>
           </div>
           <input id="file" type="file" accept="application/json,.json" hidden />
           <input id="mapfile" type="file" accept="image/*,.pdf" hidden />
@@ -117,16 +127,27 @@
 
     <section id="card" aria-live="polite" hidden></section>
 
-    <!-- Shown while the map loads, whenever it can't, and from the panel's About button. -->
-    <section id="welcome" aria-labelledby="welcome-title">
-      <div>
+    <!-- A short splash while the map loads. The introduction shows if it can't, and from the About button. -->
+    <section id="welcome" class="loading" aria-labelledby="welcome-title">
+      <div id="splash">
+        <svg viewBox="0 0 120 64" aria-hidden="true">
+          <g fill="none" stroke="#ffb84d" stroke-width="5" stroke-linecap="round">
+            <path d="M27 43a33 33 0 0 1 66 0" />
+            <path d="M39 43a21 21 0 0 1 42 0" opacity=".55" />
+            <path d="M8 53c9-7 17 7 26 0s17 7 26 0 17 7 26 0 17 7 26 0" />
+          </g>
+        </svg>
+        <strong>Afterglow</strong>
+        <span role="status">Drawing the map…</span>
+      </div>
+      <div id="intro">
         <h2 id="welcome-title">GTA 6 interactive map and guide</h2>
         <p>
           Afterglow is a free, unofficial map of Leonida with more than 5,000 marked locations. Explore the
           state in 2D or 3D, filter it down to guns, safes, rare cars or collectibles, and tick things off as
           you find them. Your progress stays in your browser, and there's nothing to sign up for.
         </p>
-        <p id="welcome-status" role="status">Drawing the map…</p>
+        <p id="welcome-problem" role="alert" hidden></p>
         <p id="welcome-offline" hidden></p>
         <h3>Read the guides</h3>
         <ul>
@@ -165,7 +186,20 @@
         ><button data-time="night" aria-pressed="false">Night</button>
       </div>
     </div>
+    <div id="only" role="status" hidden><span></span><button>Show all</button></div>
     <div id="layers">
+      <a id="guideslink" href="guides/">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span>Guides</span>
+      </a>
       <button id="layersbtn" aria-expanded="false" aria-controls="layersmenu">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path

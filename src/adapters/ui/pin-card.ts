@@ -4,6 +4,7 @@ import { IMPORT_SOURCE, type Pin } from '../../domain/pins';
 import { closeButton } from './card-shell';
 import type { Ui } from './context';
 import { $, each, esc, onClick } from './dom';
+import { guideButton, guideFor } from './guide-links';
 import { badge } from './icons';
 import { bindRows, pinRow, titleOf } from './pin-row';
 
@@ -46,6 +47,7 @@ function body(ui: Ui, pin: Pin) {
   const isOwn = pin.cat === 'mine';
   return [
     pin.description && `<p>${esc(pin.description)}</p>`,
+    guideButton(guideFor(pin)),
     pin.interior &&
       `<p class="in" style="--c:${INTERIORS[pin.interior as InteriorKind].color}">You can go inside</p>`,
     photos(pin),

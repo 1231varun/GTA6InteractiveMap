@@ -7,7 +7,9 @@ import {
   type TimeOfDay,
   type ViewMode,
 } from '../../application/ports';
+import { GUIDE_TOPICS, REGION_PAGES } from '../../data/guide-topics';
 import { PLACES } from '../../data/places';
+import { REGIONS } from '../../data/regions';
 import type { Vec2 } from '../../domain/geometry';
 import type { Pin } from '../../domain/pins';
 import type { Places } from '../../domain/places';
@@ -29,8 +31,11 @@ import { SearchBox } from './search-box';
 import type { Toast } from './toast';
 
 const CITY_VIEW = { x: 722, z: 706, d: 165, p: 1.02, yaw: 0.5 };
-/** Guide pages link to a pin with this. */
+/** Guide pages link to one pin, or to everything a page is about. */
 const PIN_LINK = /^#pin=([^,]+)$/;
+const PAGE_LINK = /^#show=([\w-]+)$/;
+/** Share of the camera's distance that fits in the height of the screen. */
+const VISIBLE = 0.63;
 const PLACE_DISTANCE = [0, 620, 260, 160];
 
 /** Puts the interface together and carries out what its parts ask for. */
@@ -95,7 +100,29 @@ export class App implements Actions {
   private openLinked(hash: string) {
     const id = PIN_LINK.exec(hash)?.[1];
     const pin = id && this.ui.guide.find(decodeURIComponent(id));
-    if (pin) this.openPin(pin);
+    if (pin) return this.openPin(pin);
+    const slug = PAGE_LINK.exec(hash)?.[1];
+    const topic = GUIDE_TOPICS.find((t) => t.slug === slug);
+    const region = REGIONS[REGION_PAGES.findIndex((r) => r.slug === slug)];
+    if (!topic && !region) return;
+    const { guide } = this.ui;
+    this.closeCard();
+    if (guide.settings.inside) this.setInside(false);
+    if (topic) guide.showOnly(topic.name, topic.categories);
+    this.lookAt(guide.pins.filter((p) => guide.isShown(p) && (topic || region.places.has(p.place))));
+  }
+  /** Fits a set of pins into the part of the map that's free. */
+  private lookAt(pins: Pin[]) {
+    const { guide, renderer, layout } = this.ui;
+    renderer.home();
+    if (!pins.length) return;
+    const at = pins.map((p) => guide.positionOf(p));
+    const [xs, ys] = [at.map((p) => p[0]), at.map((p) => p[1])];
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const [width, height] = layout.free;
+    const unitsPerPixel = Math.max((x1 - x0) / width, (y1 - y0) / height) * 1.2;
+    const d = Math.max(90, (unitsPerPixel * renderer.size[1]) / VISIBLE);
+    if (d < renderer.goal.d) renderer.fly({ x: (x0 + x1) / 2, z: (y0 + y1) / 2, d });
   }
   private afterFrame() {
     if (!this.overlay.update()) return;

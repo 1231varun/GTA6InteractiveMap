@@ -60,6 +60,7 @@ export class Guide {
   private own: Pin[] = [];
   private frame: MapFrame | null = null;
   private positions = new Map<string, Vec2>();
+  private only: { name: string; categories: readonly Category[] } | null = null;
 
   constructor(private readonly deps: GuideDependencies) {
     const { settings, progress } = deps.repository.load();
@@ -113,6 +114,7 @@ export class Guide {
     return (pin.chapter ?? 0) > this.settings.chapter;
   }
   isShown(pin: Pin) {
+    if (this.only) return this.only.categories.includes(pin.cat) && !this.isAhead(pin);
     const { inside, off, offIn, hideFound } = this.settings;
     const wanted = inside ? !!pin.interior && !offIn[pin.interior] : !off[pin.cat];
     return wanted && !(hideFound && this.isFound(pin)) && !this.isAhead(pin);
@@ -229,15 +231,32 @@ export class Guide {
   /* ── Filters and settings ── */
 
   set(change: Partial<Settings>) {
+    if (change.inside) this.only = null;
     Object.assign(this.settings, change);
     this.save();
     this.events.emit('filters');
   }
+  /** The topic on show by itself, or ''. */
+  get showingOnly() {
+    return this.only?.name ?? '';
+  }
+  /** Shows one topic by itself for now. The user's own filters are left alone, and come back after. */
+  showOnly(name: string, categories: readonly Category[]) {
+    this.only = { name, categories };
+    this.events.emit('filters');
+  }
+  showEverything() {
+    if (!this.only) return;
+    this.only = null;
+    this.events.emit('filters');
+  }
   toggleCategories(categories: readonly Category[], hidden: boolean) {
+    this.only = null;
     for (const c of categories) this.settings.off[c] = hidden;
     this.set({});
   }
   toggleInterior(kind: string) {
+    this.only = null;
     this.settings.offIn[kind] = !this.settings.offIn[kind];
     this.set({});
   }

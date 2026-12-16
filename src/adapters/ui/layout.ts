@@ -9,6 +9,9 @@ export class Layout {
   private readonly card = $('#card');
   private readonly fold = $<HTMLButtonElement>('#fold');
 
+  /** Width and height of the map that nothing covers. */
+  free: [number, number] = [innerWidth, innerHeight];
+
   constructor(private readonly renderer: MapRenderer) {
     this.fold.addEventListener('click', () => this.toggle());
     addEventListener('resize', () => this.update());
@@ -35,10 +38,10 @@ export class Layout {
     const folded = this.isFolded;
     const hasCard = !this.card.hidden;
     document.body.classList.toggle('wide', folded);
-    this.renderer.setInsets(
-      this.isPhone
-        ? { l: 0, r: 0, t: 64, b: hasCard ? innerHeight * 0.56 : folded ? 96 : innerHeight * 0.62 }
-        : { l: folded ? 0 : 344, r: hasCard ? 370 : 0, t: 10, b: 66 },
-    );
+    const insets = this.isPhone
+      ? { l: 0, r: 0, t: 64, b: hasCard ? innerHeight * 0.56 : folded ? 96 : innerHeight * 0.62 }
+      : { l: folded ? 0 : 344, r: hasCard ? 370 : 0, t: 10, b: 66 };
+    this.free = [innerWidth - insets.l - insets.r, innerHeight - insets.t - insets.b];
+    this.renderer.setInsets(insets);
   }
 }

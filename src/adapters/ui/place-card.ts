@@ -4,6 +4,7 @@ import type { Places } from '../../domain/places';
 import { closeButton } from './card-shell';
 import type { Ui } from './context';
 import { esc } from './dom';
+import { guideButton, guideForPlace } from './guide-links';
 import { bindRows, pinRow } from './pin-row';
 
 const MOST_ROWS = 80;
@@ -23,7 +24,7 @@ export function showPlaceCard(ui: Ui, key: string) {
     ? `<h3>${pins.length} ${pins.length === 1 ? 'pin' : 'pins'} here</h3>${rows(ui, pins)}`
     : '';
   ui.card.show(
-    `<div class="top"><span>${place.water ? 'Water' : KINDS[place.tier]}</span>${closeButton}</div><h2>${esc(place.name)}</h2><p>${esc(place.info)}</p>${rough}${list}`,
+    `<div class="top"><span>${place.water ? 'Water' : KINDS[place.tier]}</span>${closeButton}</div><h2>${esc(place.name)}</h2><p>${esc(place.info)}</p>${guideButton(guideForPlace(key))}${rough}${list}`,
     { close: () => ui.actions.closeCard() },
   );
   bindRows(ui, ui.card.element);

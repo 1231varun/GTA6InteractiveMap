@@ -7,6 +7,7 @@ import { offsetBetween } from '../../domain/compass';
 import type { Pin } from '../../domain/pins';
 import { buildWorld, places } from '../../guide-data';
 import { readLicences } from '../../../tools/licences';
+import { guideFor, guideForPlace } from '../ui/guide-links';
 import { buildGuidePages, type SiteFile } from './guide-pages';
 
 let pins: Pin[];
@@ -43,11 +44,12 @@ describe('guide pages', () => {
 
   it('has no broken links between pages, or to entries and pins', () => {
     const ids = new Set(pins.map((p) => p.id));
+    const slugs = new Set([...GUIDE_TOPICS, ...REGION_PAGES].map((t) => t.slug));
     const byAddress = new Map(pages.map((p) => [SITE.url + p.path.replace('index.html', ''), p.content]));
     for (const { path, content } of pages) {
       const base = SITE.url + path.replace('index.html', '');
       for (const [, href] of content.matchAll(/href="([^"]+)"/g)) {
-        if (/^(https?|data):/.test(href) && !href.startsWith(SITE.url)) continue;
+        if (href === '#marker' || (/^(https?|data):/.test(href) && !href.startsWith(SITE.url))) continue;
         const url = new URL(href, base);
         const [address, hash] = [url.origin + url.pathname, url.hash.slice(1)];
         if (/\.(png|webmanifest)$/.test(address)) {
@@ -56,7 +58,9 @@ describe('guide pages', () => {
           continue;
         }
         if (address === SITE.url) {
-          if (hash) expect(ids.has(hash.replace('pin=', ''))).toBe(true);
+          const [kind, value] = hash.split('=');
+          if (kind === 'pin') expect(ids.has(value), href).toBe(true);
+          else if (hash) expect(kind === 'show' && slugs.has(value), href).toBe(true);
           continue;
         }
         expect(byAddress.has(address), `${path} links to ${href}`).toBe(true);
@@ -66,6 +70,30 @@ describe('guide pages', () => {
     const welcome = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
     for (const [, href] of welcome.matchAll(/href="((?:guides|credits)\/[^"]*)"/g))
       expect(byAddress.has(SITE.url + href), href).toBe(true);
+  });
+
+  it('links every written entry to the map, and every pin back to a real guide', () => {
+    const page = (path: string) => pages.find((p) => p.path === `${path}index.html`)?.content;
+    for (const { slug, categories } of GUIDE_TOPICS) {
+      const html = page(`guides/${slug}/`)!;
+      expect(html).toContain(`#show=${slug}"`);
+      for (const pin of pins.filter((p) => categories.includes(p.cat) && !p.imported && !p.story))
+        expect(html).toContain(`href="../../#pin=${pin.id}"`);
+    }
+    let linked = 0;
+    for (const pin of pins) {
+      const link = guideFor(pin);
+      if (!link) continue;
+      linked++;
+      const [path, id] = link.href.split('#');
+      expect(page(path), link.href).toBeDefined();
+      if (id) expect(page(path)!.includes(`id="${id}"`), link.href).toBe(true);
+    }
+    expect(linked).toBeGreaterThan(2000);
+    for (const key of Object.keys(places)) {
+      const link = guideForPlace(key);
+      if (link) expect(page(link.href), key).toBeDefined();
+    }
   });
 
   it('places all 41 relics at the right seven sites', () => {

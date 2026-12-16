@@ -25,6 +25,14 @@ const UP = '../../';
 
 const colorOf = (pin: Pin) => GROUPS.find((g) => g.id === CATEGORIES[pin.cat].g)!.color;
 const mapLink = (pin: Pin) => `${UP}#pin=${encodeURIComponent(pin.id)}`;
+/** The way back to the map, always beside the thing it shows. */
+const pinButton = (pin: Pin) =>
+  `<a class="to-map" href="${mapLink(pin)}" aria-label="Show ${esc(pin.name)} on the map">${MARKER}Show on map</a>`;
+/** Drawn once in the page template, then reused, because some pages have hundreds. */
+const MARKER = '<svg aria-hidden="true"><use href="#marker"/></svg>';
+/** Opens the map with only this page's locations in view. */
+const pageButton = (slug: string, text: string) =>
+  `<p><a class="to-map main" href="${UP}#show=${slug}">${MARKER}${esc(text)}</a></p>`;
 const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 /** Cuts at a word, so a description never ends halfway through one. */
@@ -68,14 +76,14 @@ export function buildGuidePages(
     const where = pin.underwater && pin.game && place?.g ? whereabouts(pin.game, place) : placeName(pin);
     const facts = [where, pin.chapter && `from Chapter ${pin.chapter}`].filter(Boolean).join(', ');
     const sources = pin.sources.map((k) => `<a href="${esc(SOURCES[k][1])}">${esc(SOURCES[k][0])}</a>`);
-    return `<article id="${esc(pin.id)}"><h3>${esc(pin.name)}</h3><p class="soft">${esc(facts)}</p>
+    return `<article id="${esc(pin.id)}"><div class="head"><div><h3>${esc(pin.name)}</h3><p class="soft">${esc(facts)}</p></div>${pinButton(pin)}</div>
 <p>${esc(pin.description)}</p>
 ${pin.steps.length ? `<ol>${pin.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
 ${pin.code ? `<p class="box code">Code: <b>${esc(pin.code)}</b></p>` : ''}
 ${pin.need ? `<p class="box"><strong>Before you go:</strong> ${esc(pin.need)}</p>` : ''}
 ${pin.clash ? `<p class="box"><strong>Guides disagree:</strong> ${esc(pin.clash)}</p>` : ''}
 ${partsTable(pin)}
-<p class="links"><a href="${mapLink(pin)}">Show ${esc(pin.name)} on the map</a> · Sources: ${sources.join(', ')}</p></article>`;
+<p class="links">Sources: ${sources.join(', ')}</p></article>`;
   };
 
   /** "12 doubloons" or "3 safes and 1 keypad door" */
@@ -171,7 +179,7 @@ ${partsTable(pin)}
     const body = `<div class="lead"><div><p>${esc(topic.intro)}</p>
 <p>${count(written.length, 'entry', 'entries')} with details${parts ? `, covering ${count(parts, 'relic')}` : ''}${rest.length ? `, and ${count(rest.length, 'more location')} marked on the map` : ''}.</p>
 ${hidden ? `<p class="soft">${hidden} more would give away the story, so ${hidden === 1 ? "it's" : "they're"} left out here. You can switch on story spoilers on the map.</p>` : ''}
-<p><a href="${UP}">Open the interactive map</a> to filter them, see them in 3D and tick them off as you go.</p>
+${pageButton(topic.slug, 'See them all on the map')}
 ${jumpLinks(REGIONS.map((r) => ({ id: slugOf(r), name: r.name, n: written.filter((p) => inRegion(r, p)).length })).filter((r) => r.n))}</div>
 ${drawMap(written, rest, `Map of Leonida with ${topic.name.toLowerCase()} marked`, colorOf(all[0]))}</div>
 ${topic.how ? `<h2 id="how-it-works">How it works</h2><ol>${topic.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
@@ -200,7 +208,7 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
       if (!here.length) return '';
       const list = here.map(
         (p) =>
-          `<article id="${esc(p.id)}"><h3><a href="../${topic.slug}/#${esc(p.id)}">${esc(p.name)}</a></h3><p class="soft">${esc(placeName(p))}</p><p>${esc(p.description)}</p></article>`,
+          `<article id="${esc(p.id)}"><div class="head"><div><h3><a href="../${topic.slug}/#${esc(p.id)}">${esc(p.name)}</a></h3><p class="soft">${esc(placeName(p))}</p></div>${pinButton(p)}</div><p>${esc(p.description)}</p></article>`,
       );
       return `<h2 id="${topic.slug}">${esc(topic.name)}</h2>${list.join('')}`;
     });
@@ -210,7 +218,7 @@ ${topic.categories.includes('safe') ? codeTable() : ''}${sections.join('')}${als
       .map((p) => `<li><strong>${esc(p.name)}.</strong> ${esc(p.info)}</li>`);
     const names = [...region.places].map((k) => places[k]).filter((p) => p?.tier === 2).map((p) => p.name); // prettier-ignore
     const body = `<div class="lead"><div><p>${count(written.length, 'guide entry covers', 'guide entries cover')} this area, and the map marks ${count(all.length, 'location')} here in total. Pick a name for the full directions.</p>
-<p><a href="${UP}">Open the interactive map</a> to explore the area in 2D or 3D.</p>
+${pageButton(REGION_PAGES[i].slug, 'Explore this area on the map')}
 ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filter((p) => t.categories.includes(p.cat)).length })).filter((t) => t.n))}</div>
 ${drawMap(
   written,

@@ -13,6 +13,7 @@ export class Controls {
     const { renderer, actions, guide } = ui;
     onClick(document, '[data-mode]', ({ dataset }) => actions.setMode(dataset.mode as ViewMode));
     onClick(document, '[data-time]', ({ dataset }) => actions.setTime(dataset.time as TimeOfDay));
+    onClick(document, '#only button', () => guide.showEverything());
     onClick(document, '#insidebtn', () => actions.setInside(!guide.settings.inside));
     onClick(document, '#zin', () => renderer.zoomAt(0.6));
     onClick(document, '#zout', () => renderer.zoomAt(1.65));
@@ -28,6 +29,9 @@ export class Controls {
     press('[data-mode]', (b) => b.dataset.mode === settings.mode);
     press('[data-time]', (b) => b.dataset.time === settings.time);
     press('#insidebtn', () => settings.inside);
+    const only = $('#only');
+    only.hidden = !guide.showingOnly;
+    $('span', only).textContent = `Showing only: ${guide.showingOnly}`;
     // Daylight only shows on a flat tile map once there are buildings to light.
     $('#times').hidden = !maps.isDrawn && !(maps.canTilt && settings.mode === '3d');
   }
