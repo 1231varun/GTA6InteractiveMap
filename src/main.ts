@@ -12,6 +12,7 @@ import { WorkerFootprintReader } from './adapters/tiles/worker-footprint-reader'
 import { App } from './adapters/ui/app';
 import { $ } from './adapters/ui/dom';
 import { Toast } from './adapters/ui/toast';
+import { Welcome } from './adapters/ui/welcome';
 import { BaseMaps } from './application/base-maps';
 import { Guide } from './application/guide';
 import type { MapRenderer } from './application/ports';
@@ -25,6 +26,7 @@ import { buildWorldWithInteriors, categoryNames, places, projection } from './gu
 /* The one place that knows every layer. Everything is created here and handed its dependencies. */
 
 async function start() {
+  const welcome = new Welcome();
   const quality = detectQuality();
   const library = new DevServerMapLibrary(BUILDING_SHADES);
   const { tileSets, photos } = await library.load();
@@ -59,9 +61,11 @@ async function start() {
       quality,
     );
   } catch (error) {
-    document.body.innerHTML =
-      '<p style="padding:40px;max-width:40em">The map needs WebGL, and this browser could not start it. Turn on hardware acceleration in the browser settings, then reload.</p>';
-    throw error;
+    welcome.fail(
+      'The map itself needs 3D graphics, which are switched off in this browser. Turn on hardware acceleration in its settings and reload, or read the guides below.',
+    );
+    console.warn('The map could not start.', error);
+    return;
   }
 
   const toast = new Toast();
@@ -89,6 +93,7 @@ async function start() {
   maps.setTileSets(tileSets);
 
   await new App(guide, maps, renderer, toast).start();
+  welcome.finish();
   if (import.meta.env.DEV) Object.assign(window, { afterglow: { guide, maps, renderer } });
 }
 

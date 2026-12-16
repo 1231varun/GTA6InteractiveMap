@@ -29,6 +29,8 @@ import { SearchBox } from './search-box';
 import type { Toast } from './toast';
 
 const CITY_VIEW = { x: 722, z: 706, d: 165, p: 1.02, yaw: 0.5 };
+/** Guide pages link to a pin with this. */
+const PIN_LINK = /^#pin=([^,]+)$/;
 const PLACE_DISTANCE = [0, 620, 260, 160];
 
 /** Puts the interface together and carries out what its parts ask for. */
@@ -75,6 +77,7 @@ export class App implements Actions {
   async start() {
     const { guide, maps, renderer, layout } = this.ui;
     const { settings } = guide;
+    const linked = location.hash;
     layout.toggle(layout.isPhone);
     renderer.setTime(settings.time);
     renderer.setStyle(settings.style);
@@ -85,7 +88,14 @@ export class App implements Actions {
     else if (!settings.inside) await maps.comeBack();
     if (settings.mode === '3d') this.setMode('3d');
     if (!this.savedView.restore(true)) renderer.jump(renderer.goal);
+    this.openLinked(linked);
+    addEventListener('hashchange', () => this.openLinked(location.hash));
     void guide.startSync();
+  }
+  private openLinked(hash: string) {
+    const id = PIN_LINK.exec(hash)?.[1];
+    const pin = id && this.ui.guide.find(decodeURIComponent(id));
+    if (pin) this.openPin(pin);
   }
   private afterFrame() {
     if (!this.overlay.update()) return;

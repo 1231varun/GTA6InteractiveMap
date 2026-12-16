@@ -1,11 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { guidePages } from './tools/vite-guide-pages.ts';
 import { localMap } from './tools/vite-local-map.ts';
 
-// The build is one self-contained index.html, so it opens by double-click and hosts anywhere.
+// The app builds into one self-contained index.html, so it opens by double-click and hosts anywhere.
 export default defineConfig({
   base: './',
-  plugins: [localMap(), viteSingleFile()],
+  plugins: [localMap(), guidePages(), viteSingleFile()],
   build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
   server: { watch: { ignored: ['**/tiles/**', '**/photos/**'] } },
   test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'] },

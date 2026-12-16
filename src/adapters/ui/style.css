@@ -771,6 +771,72 @@ body.drop::after {
   background: var(--ink);
 }
 
+/* Introduction: covers the page while the map loads, then opens over it on request */
+#welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: auto;
+  display: grid;
+  background: linear-gradient(180deg, #11142b 30%, #3a2b52 72%, #a8505a 100%);
+}
+#welcome > div {
+  margin: auto;
+  width: min(620px, 100%);
+  padding: 34px 24px;
+}
+#welcome h2 {
+  font: 800 clamp(38px, 8vw, 58px) / 0.98 var(--display);
+  margin-bottom: 14px;
+  text-wrap: balance;
+}
+#welcome h3 {
+  font: 800 25px var(--display);
+  margin: 22px 0 9px;
+}
+#welcome p {
+  margin-bottom: 10px;
+  max-width: 60ch;
+}
+#welcome-status {
+  color: var(--accent);
+  font-weight: 600;
+}
+#welcome ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+#welcome li a {
+  display: block;
+  padding: 7px 13px;
+  border: 1px solid #6a6fa8;
+  border-radius: 8px;
+  background: #11142ba0;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+#welcome li a:hover {
+  border-color: var(--accent);
+}
+#welcome.over {
+  background: #0b0d20c9;
+}
+#welcome.over > div {
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+#welcome-close {
+  padding: 10px 18px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #2b1608;
+  font-weight: 700;
+}
+
 /* Map styles */
 #layers {
   position: absolute;

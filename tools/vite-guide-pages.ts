@@ -1,0 +1,31 @@
+import type { Plugin } from 'vite';
+
+/** Serves the guide pages while the app runs on this computer. A build writes them to files instead. */
+export function guidePages(): Plugin {
+  return {
+    name: 'guide-pages',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const path = (request.url ?? '').split('?')[0];
+        if (!/^\/guides(\/|$)/.test(path)) return next();
+        void (async () => {
+          try {
+            const pages = await server.ssrLoadModule('/src/adapters/pages/guide-pages.ts');
+            const data = await server.ssrLoadModule('/src/guide-data.ts');
+            const files = pages.buildGuidePages(data.buildWorld(1024).pins, data.places) as {
+              path: string;
+              content: string;
+            }[];
+            const wanted = `${path.slice(1).replace(/\/?(index\.html)?$/, '')}/index.html`;
+            const file = files.find((f) => f.path === wanted);
+            response.statusCode = file ? 200 : 404;
+            response.setHeader('Content-Type', 'text/html; charset=utf-8');
+            response.end(file?.content ?? 'No such guide');
+          } catch (error) {
+            next(error);
+          }
+        })();
+      });
+    },
+  };
+}

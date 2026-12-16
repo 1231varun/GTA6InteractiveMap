@@ -8,12 +8,12 @@ adapters  ──▶  application  ──▶  domain
  storage, sync, tiles)   and ports)        no libraries)
 ```
 
-| Layer       | Folder            | What belongs there                                                               | May import          |
-| ----------- | ----------------- | -------------------------------------------------------------------------------- | ------------------- |
-| Domain      | `src/domain`      | Landform, projection, pins, clustering, progress merging, tile maths             | Nothing else        |
-| Application | `src/application` | `Guide` (pins, filters, progress), `BaseMaps` (which map is showing), `ports.ts` | Domain              |
-| Adapters    | `src/adapters`    | `three` draws, `ui` is the page, plus `storage`, `sync`, `images` and `tiles`    | Application, domain |
-| Data        | `src/data`        | Places, guide entries, imported markers, roads, landform control points          | Domain types        |
+| Layer       | Folder            | What belongs there                                                                                  | May import          |
+| ----------- | ----------------- | --------------------------------------------------------------------------------------------------- | ------------------- |
+| Domain      | `src/domain`      | Landform, projection, pins, clustering, progress merging, tile maths                                | Nothing else        |
+| Application | `src/application` | `Guide` (pins, filters, progress), `BaseMaps` (which map is showing), `ports.ts`                    | Domain              |
+| Adapters    | `src/adapters`    | `three` draws, `ui` is the page, plus `pages` (the guides), `storage`, `sync`, `images` and `tiles` | Application, domain |
+| Data        | `src/data`        | Places, guide entries, imported markers, roads, landform control points                             | Domain types        |
 
 `src/main.ts` is the only file that knows every layer. It creates each adapter and hands it to the use cases.
 

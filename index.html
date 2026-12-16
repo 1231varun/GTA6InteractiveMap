@@ -3,15 +3,45 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Afterglow: a field guide to Leonida</title>
+    <title>GTA 6 Interactive Map and Guide: 5,000+ Locations | Afterglow</title>
     <meta
       name="claude:search"
       content="Afterglow is an unofficial fan guide and map for exploring Leonida in GTA 6. It is an original 2D and 3D map in sunset colours with searchable pins, filters, step-by-step notes, enterable 3D buildings and progress tracking."
     />
     <meta
       name="description"
-      content="An unofficial field guide and 2D/3D map for exploring Leonida in GTA 6."
+      content="Free interactive map of Leonida in GTA 6, in 2D and 3D. Find guns, safe codes, rare cars, banks and collectibles, with directions and progress tracking."
     />
+    <link rel="canonical" href="https://1231varun.github.io/GTA6InteractiveMap/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Afterglow" />
+    <meta property="og:title" content="GTA 6 Interactive Map and Guide: 5,000+ Locations" />
+    <meta
+      property="og:description"
+      content="Free interactive map of Leonida in GTA 6, in 2D and 3D. Find guns, safe codes, rare cars, banks and collectibles, with directions and progress tracking."
+    />
+    <meta property="og:url" content="https://1231varun.github.io/GTA6InteractiveMap/" />
+    <meta property="og:image" content="https://1231varun.github.io/GTA6InteractiveMap/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A 3D view of Vice City on the Afterglow map" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Afterglow",
+        "alternateName": "Afterglow GTA 6 interactive map",
+        "url": "https://1231varun.github.io/GTA6InteractiveMap/",
+        "description": "Free interactive map of Leonida in GTA 6, in 2D and 3D. Find guns, safe codes, rare cars, banks and collectibles, with directions and progress tracking.",
+        "image": "https://1231varun.github.io/GTA6InteractiveMap/share.jpg",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Needs WebGL for the map",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
     <meta name="theme-color" content="#11142b" />
     <link
       rel="icon"
@@ -40,7 +70,7 @@
         </svg>
         <div>
           <h1>Afterglow</h1>
-          <p>Unofficial field guide to Leonida</p>
+          <p>Unofficial GTA 6 map and guide</p>
         </div>
         <button id="fold" class="icon" aria-expanded="true" aria-controls="panel-body" title="Hide the panel">
           ‹
@@ -73,7 +103,8 @@
             <div class="bar"><i></i></div>
           </div>
           <div class="row">
-            <button id="addpin">Add my own pin</button><button id="backup">Back up</button>
+            <button id="addpin">Add my own pin</button><button id="backup">Back up</button
+            ><button id="about">Guides</button>
           </div>
           <input id="file" type="file" accept="application/json,.json" hidden />
           <input id="mapfile" type="file" accept="image/*,.pdf" hidden />
@@ -82,6 +113,36 @@
     </aside>
 
     <section id="card" aria-live="polite" hidden></section>
+
+    <!-- Shown while the map loads, whenever it can't, and from the panel's About button. -->
+    <section id="welcome" aria-labelledby="welcome-title">
+      <div>
+        <h2 id="welcome-title">GTA 6 interactive map and guide</h2>
+        <p>
+          Afterglow is a free, unofficial map of Leonida with more than 5,000 marked locations. Explore the
+          state in 2D or 3D, filter it down to guns, safes, rare cars or collectibles, and tick things off as
+          you find them. Your progress stays in your browser, and there's nothing to sign up for.
+        </p>
+        <p id="welcome-status" role="status">Drawing the map…</p>
+        <h3>Read the guides</h3>
+        <ul>
+          <li><a href="guides/named-guns/">Named guns</a></li>
+          <li><a href="guides/safe-codes/">Safe codes</a></li>
+          <li><a href="guides/rare-cars/">Rare cars</a></li>
+          <li><a href="guides/collectible-cards/">Collectible cards</a></li>
+          <li><a href="guides/banks-and-jewelry-stores/">Banks and jewelry stores</a></li>
+          <li><a href="guides/gang-stash-houses/">Gang stash houses</a></li>
+          <li><a href="guides/towable-atms/">Towable ATMs</a></li>
+          <li><a href="guides/waink-scans/">WAiNK scans</a></li>
+          <li><a href="guides/vice-city/">Vice City</a></li>
+          <li><a href="guides/leonida-keys/">Leonida Keys</a></li>
+          <li><a href="guides/port-gellhorn/">Port Gellhorn</a></li>
+          <li><a href="guides/">All guides</a></li>
+        </ul>
+        <p class="note">A fan project with no connection to Rockstar Games or Take-Two.</p>
+        <button id="welcome-close" hidden>Back to the map</button>
+      </div>
+    </section>
 
     <div id="view">
       <div class="seg" role="group" aria-label="View">

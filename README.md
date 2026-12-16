@@ -1,6 +1,6 @@
-# Afterglow
+# Afterglow: GTA 6 interactive map and guide
 
-An unofficial field guide and 2D/3D map for exploring Leonida in GTA 6.
+An unofficial field guide and 2D/3D interactive map for exploring Leonida in GTA 6.
 
 **Live site:** <https://1231varun.github.io/GTA6InteractiveMap/>
 
@@ -8,6 +8,7 @@ An unofficial field guide and 2D/3D map for exploring Leonida in GTA 6.
 - An original map in two styles: **Scenic**, with realistic water, light and traffic, and **Streets**, a clean road map
 - 3D cities, with 703 places you can walk into
 - Your own map images, or map tiles kept on this computer, as extra layers
+- [Guide pages](https://1231varun.github.io/GTA6InteractiveMap/guides/) for guns, safe codes, rare cars and more, each linked to its spot on the map
 - Works on phones, offline, and as a single file
 
 ## Run it
@@ -23,7 +24,7 @@ Then open <http://localhost:5173>.
 
 | Command               | What it does                                        |
 | --------------------- | --------------------------------------------------- |
-| `npm run build`       | Builds one self-contained file, `dist/index.html`   |
+| `npm run build`       | Builds the app into one file, plus the guide pages  |
 | `npm run preview`     | Serves that build, with local tiles                 |
 | `npm run check`       | Formatting, lint, types, tests and data checks      |
 | `npm run data:roads`  | Plans the road network again after the land changes |
@@ -59,6 +60,13 @@ Then open <http://localhost:5173>.
 ## Publishing
 
 Every push to `main` runs the checks, then updates the site on GitHub Pages. To turn this on once, go to **Settings → Pages** in the GitHub repo and set **Source** to **GitHub Actions**.
+
+### Being found by search engines
+
+- The guide pages and `sitemap.xml` are made from the same data as the map each time the site is built. Their titles and introductions are in `src/data/guide-topics.ts`.
+- If the facts change, update the date in `src/data/site.ts`. If the site moves, change the address there and in `index.html`.
+- Entries marked as story spoilers are never put on a guide page.
+- To prove to Google that the site is yours, put the file it gives you in `public/`.
 
 The site is public. Local tiles and photos are never part of it, and progress is saved in each visitor's own browser.
 
