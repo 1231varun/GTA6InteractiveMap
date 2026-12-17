@@ -3,11 +3,14 @@ import { $, isFramed, onClick } from './dom';
 const WATCH = /^https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})(?:&t=(\d+)s)?$/;
 const EDGE = 8;
 
-/** YouTube's own player for a video. The address without cookies sets none until the video plays. */
+/**
+ * YouTube's own player for a video. From this address it knows people who are signed in to YouTube in the same browser,
+ * so their Premium and watch history work here too. Safari and some others keep that from it.
+ */
 export function playerAddress(watchAddress: string) {
   const [, id, start] = WATCH.exec(watchAddress) ?? [];
   if (!id) return null;
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${start ? `&start=${start}` : ''}`;
+  return `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0${start ? `&start=${start}` : ''}`;
 }
 
 /** A small window that plays a video over the map or a guide. It stays open while someone moves between them. */

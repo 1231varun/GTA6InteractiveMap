@@ -58,12 +58,18 @@ function kindSection(pin: Pin, about: KindGuide | null) {
 }
 
 function watch(pin: Pin, about: KindGuide | null) {
-  const own = pin.videos ?? [];
-  const list = [...own, ...(about?.videos ?? []).filter((v) => !own.some((o) => o.id === v.id))];
-  if (!list.length) return '';
+  const own = (pin.videos ?? []).slice(0, MOST_VIDEOS);
+  const general = (about?.videos ?? [])
+    .filter((v) => !own.some((o) => o.id === v.id))
+    .slice(0, MOST_VIDEOS - own.length);
+  if (!own.length && !general.length) return '';
   const row = ({ id, title, channel, start }: Video) =>
     `<a class="video" href="https://www.youtube.com/watch?v=${esc(id)}${start ? `&amp;t=${start}s` : ''}" target="_blank" rel="noreferrer" data-title="${esc(title)}">${playIcon}<span>${esc(title)}<small>${esc(channel)} on YouTube${start ? `, from ${Math.floor(start / 60)}:${String(start % 60).padStart(2, '0')}` : ''}</small></span></a>`;
-  return `<h3>Watch how it's done</h3>${list.slice(0, MOST_VIDEOS).map(row).join('')}`;
+  // Someone looking for this very place should know when a video is about any place like it.
+  const note = own.length
+    ? 'In general:'
+    : 'No video of this exact spot yet. These show how it works in general.';
+  return `<h3>Watch how it's done</h3>${own.map(row).join('')}${general.length ? `<p class="note">${note}</p>${general.map(row).join('')}` : ''}`;
 }
 
 function sources(pin: Pin, about: KindGuide | null) {

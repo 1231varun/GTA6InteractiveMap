@@ -6,7 +6,7 @@ import { playerAddress } from './video-player';
 it('plays every video we link to, from the right moment', () => {
   for (const video of ALL_VIDEOS) expect(playerAddress(videoUrl(video)), video.title).toContain(video.id);
   expect(playerAddress('https://www.youtube.com/watch?v=abcdefghijk&t=95s')).toMatch(
-    /^https:\/\/www\.youtube-nocookie\.com\/embed\/abcdefghijk\?.*&start=95$/,
+    /^https:\/\/www\.youtube\.com\/embed\/abcdefghijk\?.*&start=95$/,
   );
 });
 

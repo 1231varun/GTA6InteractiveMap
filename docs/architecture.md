@@ -64,7 +64,7 @@ The guide pages are plain HTML that works without scripts. Inside the app they o
 
 `domain/trail.ts` remembers the steps someone took: the bare map, pins, places and guide pages, with the view or the spot they had read to. `steps.ts` gives each of them an entry in the browser's history, so the buttons on screen, a phone's back button and a swipe all do the same thing. It's kept in the session storage too, because phones often reload a page after someone has been in another app.
 
-`video-player.ts` plays a tutorial in a small window above everything else. Nothing is asked of YouTube before someone opens a video, and then it goes through `youtube-nocookie.com`. YouTube has to be told which site is asking, or it refuses to play.
+`video-player.ts` plays a tutorial in a small window above everything else. Nothing is asked of YouTube before someone opens a video. It uses the ordinary player rather than the one without cookies, so someone who is signed in to YouTube in that browser is signed in here as well, where the browser allows it. YouTube has to be told which site is asking, or it refuses to play.
 
 ## The night view
 
