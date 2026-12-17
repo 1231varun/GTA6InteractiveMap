@@ -57,6 +57,14 @@ describe('guide pages', () => {
     }
   });
 
+  it('carries a script the browser can read, although it is written as text', () => {
+    for (const { content } of pages.slice(0, 3)) {
+      const script = find(String(content), /<script>([\s\S]*?)<\/script>/);
+      expect(script).toContain('afterglow:reader');
+      expect(() => new Function(script)).not.toThrow();
+    }
+  });
+
   it('gives each page its own title and description, short enough for a search result', () => {
     const home = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
     const all = [home, ...pages.map((p) => p.content)];

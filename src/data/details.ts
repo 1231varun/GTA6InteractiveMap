@@ -44,9 +44,13 @@ interface Packed {
 const packed = file as unknown as Packed;
 
 const videos = packed.videos.map(([id, title, channel]): Video => ({ id, title, channel }));
+/** Videos their makers have since taken down. */
+const GONE = new Set(['DXlXdCW_7wo']);
 const addresses = (list: number[] = []) => list.map((i) => packed.sources[i]);
 const tutorials = (list: VideoRef[] = []) =>
-  list.map((ref) => (typeof ref === 'number' ? videos[ref] : { ...videos[ref[0]], start: ref[1] }));
+  list
+    .map((ref) => (typeof ref === 'number' ? videos[ref] : { ...videos[ref[0]], start: ref[1] }))
+    .filter((v) => !GONE.has(v.id));
 /** Leaves out whatever isn't there, so it can't wipe what a pin already has. */
 const only = <T extends object>(facts: T) =>
   Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined)) as Partial<T>;
@@ -127,4 +131,4 @@ export function kindGuide(...names: (string | undefined)[]): KindGuide | null {
   return null;
 }
 export const ALL_SOURCES: readonly string[] = packed.sources;
-export const ALL_VIDEOS: readonly Video[] = videos;
+export const ALL_VIDEOS: readonly Video[] = videos.filter((v) => !GONE.has(v.id));

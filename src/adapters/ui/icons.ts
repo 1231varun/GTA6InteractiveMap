@@ -18,6 +18,8 @@ export const kindBadge = (category: Category, kind: string) =>
 export const pinBadge = (pin: Pin) => dot(pin.cat, iconOf(pin));
 export const playIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.500A2.500 2.500 0 0 1 5.500 5h13A2.500 2.500 0 0 1 21 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 16.500zM10 8.800v6.400l5.500-3.200z" fill="currentColor" fill-rule="evenodd"/></svg>';
+export const tickIcon =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.700 4.700L19 7.800" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const houseBadge = `<span class="dot"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11zM10 20v-6h4v6" ${STROKE}/></svg></span>`;
 export const placeBadge =
   '<span class="dot" style="--c:#f7f2ff"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2.4"/></svg></span>';

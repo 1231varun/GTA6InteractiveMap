@@ -97,6 +97,9 @@ export class Guide {
   find(id: string) {
     return this.byId.get(id) ?? this.own.find((p) => p.id === id);
   }
+  get foundIds() {
+    return Object.keys(this.progress.found);
+  }
   isFound(pin: Pin) {
     return !!this.progress.found[pin.id];
   }

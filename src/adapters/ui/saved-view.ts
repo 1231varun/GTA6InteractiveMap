@@ -1,7 +1,6 @@
 import type { Guide } from '../../application/guide';
 import type { MapRenderer } from '../../application/ports';
 import { isFramed } from './dom';
-import { isReading } from './guide-reader';
 
 const PAUSE = 500;
 
@@ -11,9 +10,7 @@ export class SavedView {
   constructor(
     private readonly guide: Guide,
     private readonly renderer: MapRenderer,
-  ) {
-    addEventListener('hashchange', () => this.restore());
-  }
+  ) {}
 
   remember() {
     clearTimeout(this.timer);
@@ -24,12 +21,11 @@ export class SavedView {
     const { settings, mapName } = this.guide;
     settings.view = [x, z, d, mapName];
     this.guide.save();
-    // An open guide has its own step in the browser's history. Changing the address there would undo this on the way back.
-    if (isFramed() || isReading()) return;
+    if (isFramed()) return;
     const parts = [x, z, d].map((v) => v.toFixed(1));
     try {
       history.replaceState(
-        null,
+        history.state,
         '',
         `#${[...parts, ...(mapName ? [encodeURIComponent(mapName)] : [])].join(',')}`,
       );

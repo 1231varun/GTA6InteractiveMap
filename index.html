@@ -497,9 +497,14 @@
         </svg>
       </button>
     </div>
+    <nav id="trail" aria-label="Where you've been" hidden>
+      <button data-step="back"></button>
+      <button data-step="on"></button>
+    </nav>
     <section id="reader" aria-label="Guide" hidden>
       <header>
-        <svg aria-hidden="true"><use href="#badge" /></svg>
+        <button class="icon" data-step="back"></button>
+        <button class="icon" data-step="on"></button>
         <strong>Guide</strong>
         <a
           class="icon"
@@ -519,9 +524,46 @@
             />
           </svg>
         </a>
-        <button class="icon" aria-label="Close the guide and go back to the map">×</button>
+        <button class="icon" data-a="close" aria-label="Close the guide and go back to the map">×</button>
       </header>
       <iframe title="Guide"></iframe>
+    </section>
+    <section id="player" aria-label="Video" hidden>
+      <header>
+        <strong></strong>
+        <a class="icon" target="_blank" rel="noopener" aria-label="Open in YouTube" title="Open in YouTube">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </a>
+        <button
+          class="icon"
+          data-a="size"
+          aria-pressed="false"
+          aria-label="Larger video"
+          title="Larger video"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M4 10V4h6M20 14v6h-6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button class="icon" data-a="close" aria-label="Close the video" title="Close the video">×</button>
+      </header>
+      <div class="screen"></div>
     </section>
     <div id="toast" role="status" hidden>
       <span></span>

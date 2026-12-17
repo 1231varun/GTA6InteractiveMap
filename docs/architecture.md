@@ -60,7 +60,11 @@ The survey marks all built-up ground the same, whether it's a lawn or a square, 
 
 ## Reading without leaving the map
 
-The guide pages are plain HTML that works without scripts. Inside the app they open in a panel (`guide-reader.ts`), which holds them in a frame. A small script in each page waits for the app to say hello, then hands any link to the map over to it. Opened on their own, or inside another site, the pages behave like ordinary pages.
+The guide pages are plain HTML that works without scripts. Inside the app they open in a panel (`guide-reader.ts`), which holds them in a frame. A small script in each page waits for the app to say hello. From then on it hands links to the map, to other pages and to videos over to the app, tells it how far down someone has read, and shows a tick beside everything that can be marked as found. The app keeps what's been found; the page only shows it and passes on taps. Opened on their own, or inside another site, the pages behave like ordinary pages.
+
+`domain/trail.ts` remembers the steps someone took: the bare map, pins, places and guide pages, with the view or the spot they had read to. `steps.ts` gives each of them an entry in the browser's history, so the buttons on screen, a phone's back button and a swipe all do the same thing. It's kept in the session storage too, because phones often reload a page after someone has been in another app.
+
+`video-player.ts` plays a tutorial in a small window above everything else. Nothing is asked of YouTube before someone opens a video, and then it goes through `youtube-nocookie.com`. YouTube has to be told which site is asking, or it refuses to play.
 
 ## The night view
 

@@ -23,6 +23,7 @@ export interface Sprite {
 export const SMALLEST = 8.5;
 const INK = '#0e0d1d';
 const FOUND = '#716a96';
+const TICK = '#2f9e68';
 const ACCENT = '#fff5c9';
 /** The round part sits this far above the tip, so the sides meet it without a kink. */
 export const LIFT = Math.SQRT2;
@@ -107,10 +108,27 @@ export class PinSprites {
     if (icon.line) g.stroke(pathOf(icon));
     else g.fill(pathOf(icon));
     g.restore();
-    if (count > 1) this.paintCount(g, count, r);
+    if (count > 1) this.paintCount(g, count, r, found);
+    else if (found) this.paintTick(g, r);
     return { image, tipX, tipY };
   }
-  private paintCount(g: CanvasRenderingContext2D, count: number, r: number) {
+  /** The same green tick as in the guides. */
+  private paintTick(g: CanvasRenderingContext2D, r: number) {
+    const [x, y] = [r * 0.8, -r * (LIFT + 0.72)];
+    g.beginPath();
+    g.arc(x, y, 6.5, 0, Math.PI * 2);
+    g.fillStyle = TICK;
+    g.fill();
+    g.strokeStyle = '#fff';
+    g.lineWidth = 1.9;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x - 2.9, y + 0.2);
+    g.lineTo(x - 0.8, y + 2.3);
+    g.lineTo(x + 3, y - 2);
+    g.stroke();
+  }
+  private paintCount(g: CanvasRenderingContext2D, count: number, r: number, found: boolean) {
     const text = count > 99 ? '99+' : String(count);
     g.font = "700 10px 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
     g.textAlign = 'center';
@@ -120,7 +138,7 @@ export class PinSprites {
     const y = -r * (LIFT + 0.72) - (r < 10.5 ? 2 : 0);
     g.beginPath();
     g.roundRect(x - half, y - 6.5, half * 2, 13, 6.5);
-    g.fillStyle = INK;
+    g.fillStyle = found ? TICK : INK;
     g.fill();
     g.fillStyle = '#f7f2ff';
     g.fillText(text, x, y + 0.5);

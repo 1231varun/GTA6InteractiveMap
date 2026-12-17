@@ -7,7 +7,7 @@ import { closeButton } from './card-shell';
 import type { Ui } from './context';
 import { $, each, esc, onClick } from './dom';
 import { guideButton, guideFor } from './guide-links';
-import { pinBadge, playIcon } from './icons';
+import { pinBadge, playIcon, tickIcon } from './icons';
 import { bindRows, kindOf, pinRow, titleOf } from './pin-row';
 
 const MOST_VIDEOS = 3;
@@ -23,6 +23,10 @@ const tips = (list: readonly string[] = []) =>
   list.length ? `<h3>Tips</h3><ul class="tips">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
 const outside = (url: string, text: string) =>
   `<a href="${esc(url)}" target="_blank" rel="noreferrer">${text}</a>`;
+
+/** The same as the button below the steps, without scrolling down to it. */
+const foundTick = (found: boolean) =>
+  `<button class="icon tick" data-a="found" aria-pressed="${found}" aria-label="${found ? 'Found' : 'Mark as found'}" title="${found ? 'Found. Click to undo' : 'Mark as found'}">${tickIcon}</button>`;
 
 function photos({ photos: list }: Pin) {
   if (!list?.length) return '';
@@ -58,7 +62,7 @@ function watch(pin: Pin, about: KindGuide | null) {
   const list = [...own, ...(about?.videos ?? []).filter((v) => !own.some((o) => o.id === v.id))];
   if (!list.length) return '';
   const row = ({ id, title, channel, start }: Video) =>
-    `<a class="video" href="https://www.youtube.com/watch?v=${esc(id)}${start ? `&amp;t=${start}s` : ''}" target="_blank" rel="noreferrer">${playIcon}<span>${esc(title)}<small>${esc(channel)} on YouTube${start ? `, from ${Math.floor(start / 60)}:${String(start % 60).padStart(2, '0')}` : ''}</small></span></a>`;
+    `<a class="video" href="https://www.youtube.com/watch?v=${esc(id)}${start ? `&amp;t=${start}s` : ''}" target="_blank" rel="noreferrer" data-title="${esc(title)}">${playIcon}<span>${esc(title)}<small>${esc(channel)} on YouTube${start ? `, from ${Math.floor(start / 60)}:${String(start % 60).padStart(2, '0')}` : ''}</small></span></a>`;
   return `<h3>Watch how it's done</h3>${list.slice(0, MOST_VIDEOS).map(row).join('')}`;
 }
 
@@ -130,7 +134,7 @@ export function showPinCard(ui: Ui, pin: Pin, keepScroll = false) {
   const reveal =
     '<p>This entry gives away part of the story.</p><div class="act"><button class="main" data-a="reveal">Show story spoilers</button></div>';
   card.show(
-    `<div class="top">${pinBadge(pin)}<span>${esc(kindOf(pin))}<br>${esc(guide.placeName(pin))}${pin.chapter ? `, from Chapter ${pin.chapter}` : ''}</span>${closeButton}</div>
+    `<div class="top">${pinBadge(pin)}<span>${esc(kindOf(pin))}<br>${esc(guide.placeName(pin))}${pin.chapter ? `, from Chapter ${pin.chapter}` : ''}</span>${masked ? '' : foundTick(guide.isFound(pin))}${closeButton}</div>
      ${heading}${masked ? reveal : body(ui, pin)}`,
     {
       close: () => actions.closeCard(),
