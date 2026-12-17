@@ -5,6 +5,9 @@ import { $, each, onClick } from './dom';
 const press = (selector: string, matches: (element: HTMLElement) => boolean) =>
   each(document, selector, (b) => b.setAttribute('aria-pressed', String(matches(b))));
 
+/** How far the compass is dragged, in pixels, before it turns the map. */
+const TURN_START = 8;
+
 /** The buttons around the map, the compass and the keyboard. */
 export class Controls {
   private readonly needle = $('#compass').querySelector('svg')!;
@@ -43,24 +46,39 @@ export class Controls {
   private bindCompass() {
     const { renderer } = this.ui;
     const compass = $('#compass');
-    let spin: { x: number; far: number } | null = null;
+    let spin: { id: number; x: number; turning: boolean } | null = null;
+    let wasTap = true;
+    const stop = () => (spin = null);
     compass.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
       compass.setPointerCapture(e.pointerId);
       renderer.halt();
-      spin = { x: e.clientX, far: 0 };
+      wasTap = true;
+      spin = { id: e.pointerId, x: e.clientX, turning: false };
     });
     compass.addEventListener('pointermove', (e) => {
-      if (!spin) return;
+      if (spin?.id !== e.pointerId) return;
+      if (!e.buttons && e.pointerType === 'mouse') return stop();
       const moved = e.clientX - spin.x;
-      spin = { x: e.clientX, far: spin.far + Math.abs(moved) };
-      const centre = { x: innerWidth / 2, y: innerHeight / 2 };
-      if (spin.far > 5) renderer.grip(centre, centre, 1, moved * 0.012);
+      // A resting thumb shakes a little, and that shouldn't turn anything.
+      if (!spin.turning && Math.abs(moved) < TURN_START) return;
+      if (spin.turning) {
+        const centre = { x: innerWidth / 2, y: innerHeight / 2 };
+        renderer.grip(centre, centre, 1, moved * 0.012);
+      }
+      wasTap = false;
+      spin = { id: e.pointerId, x: e.clientX, turning: true };
     });
-    compass.addEventListener('pointercancel', () => (spin = null));
-    compass.addEventListener('click', () => {
-      if (!spin || spin.far <= 5) renderer.fly({ yaw: 0 });
-      spin = null;
-    });
+    for (const type of ['pointerup', 'pointercancel', 'blur', 'pagehide']) addEventListener(type, stop);
+    // Another finger means the map is being moved, and the one on the compass is only resting there.
+    const giveWay = (e: PointerEvent) => {
+      if (!spin || e.pointerId === spin.id) return;
+      wasTap = false;
+      stop();
+    };
+    addEventListener('pointerdown', giveWay, true);
+    // Without a finger or a mouse, a click comes from the keyboard.
+    compass.addEventListener('click', (e) => (wasTap || !e.detail) && renderer.fly({ yaw: 0 }));
   }
 
   private bindKeys() {

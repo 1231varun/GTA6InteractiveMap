@@ -91,11 +91,11 @@ ol {
 #stage * {
   touch-action: none;
 }
+/* A finger on one of these may be half of a pinch, which must never zoom the page itself. */
 #nav button,
-.seg button {
-  touch-action: manipulation;
-}
-#compass {
+.seg button,
+#layers > a,
+#layers > button {
   touch-action: none;
 }
 #gl {

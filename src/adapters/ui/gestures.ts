@@ -1,4 +1,5 @@
 import type { ScreenPoint } from '../../application/ports';
+import { ghostsAmong } from '../../domain/fingers';
 import { angleBetween } from '../../domain/geometry';
 import type { Ui } from './context';
 import { $ } from './dom';
@@ -37,6 +38,8 @@ const SLACK = { touch: 7, mouse: 4 };
 const TWIST_START = 0.11;
 const FLING = { from: 260, most: 2600, until: 18, drag: 4.6 };
 const SETTLE = 90;
+/** Buttons that float over the map. */
+const FLOATING = '#nav, #view, #layers, #only';
 
 const pairOf = (a: ScreenPoint, b: ScreenPoint): Pair => ({
   a: { x: a.x, y: a.y },
@@ -50,6 +53,7 @@ const pairOf = (a: ScreenPoint, b: ScreenPoint): Pair => ({
 export class Gestures {
   private readonly stage = $('#stage');
   private readonly canvas = $('#gl');
+  /** Everything that's down. Only the first two move the map. */
   private readonly pointers = new Map<number, Pointer>();
   private gesture: Gesture | null = null;
   private fling: (ScreenPoint & { velocity: ScreenPoint }) | null = null;
@@ -65,15 +69,18 @@ export class Gestures {
     // Listening on the whole stage means a finger that lands on a place name still moves the map.
     stage.addEventListener('pointerdown', (e) => this.down(e));
     stage.addEventListener('pointermove', (e) => this.move(e));
-    stage.addEventListener('pointerup', (e) => this.up(e, true));
-    stage.addEventListener('pointercancel', (e) => this.up(e, false));
+    // Wherever a finger lifts, the map has to know.
+    addEventListener('pointerup', (e) => this.up(e.pointerId, true));
+    addEventListener('pointercancel', (e) => this.up(e.pointerId, false));
+    addEventListener('pointerdown', (e) => this.pressAnywhere(e), true);
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const)
+      addEventListener(type, (e) => this.dropGhosts(e), { capture: true, passive: true });
     stage.addEventListener('contextmenu', (e) => e.preventDefault());
     stage.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
     this.canvas.addEventListener('dblclick', (e) => ui.renderer.zoomAt(0.5, e.clientX, e.clientY));
-    addEventListener('blur', () => {
-      this.pointers.clear();
-      this.gesture = null;
-    });
+    addEventListener('blur', () => this.letGo());
+    addEventListener('pagehide', () => this.letGo());
+    document.addEventListener('visibilitychange', () => document.hidden && this.letGo());
     const muffle = (e: Event) => {
       if (!this.muteClick) return;
       e.stopPropagation();
@@ -85,12 +92,55 @@ export class Gestures {
       passive: false,
     });
     stage.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    for (const buttons of document.querySelectorAll(FLOATING))
+      buttons.addEventListener(
+        'touchstart',
+        (e) => (e as TouchEvent).touches.length > 1 && e.preventDefault(),
+        {
+          passive: false,
+        },
+      );
     for (const type of ['gesturestart', 'gesturechange'])
       document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
   }
 
   get isActive() {
     return this.pointers.size > 0 || !!this.fling;
+  }
+
+  private letGo() {
+    this.pointers.clear();
+    this.gesture = this.fling = null;
+    this.canvas.classList.remove('drag');
+  }
+  /**
+   * A finger we wrongly think is still down would turn every later drag into a pinch, so the map would spin and zoom
+   * until it's restarted. Each touch is a chance to check who's really there.
+   */
+  private dropGhosts({ type, touches }: TouchEvent) {
+    const fingers = new Map([...this.pointers].filter(([, p]) => p.isTouch));
+    const ghosts = ghostsAmong(
+      fingers,
+      Array.from(touches, (t) => ({ x: t.clientX, y: t.clientY })),
+    );
+    if (!ghosts.length) return;
+    // Browsers may report a lift here first, and then it's a real one.
+    for (const id of ghosts) this.up(id, type === 'touchend');
+    // This touch was mistaken for a second finger, so it starts again as a first one.
+    if (type !== 'touchstart' || this.pointers.size !== 1) return;
+    this.muteClick = false;
+    this.liftedAt = 0;
+    this.begin('drag');
+  }
+  /** A press on a button stops a glide. The second finger of a pinch often lands on one, and then it means the map. */
+  private pressAnywhere(event: PointerEvent) {
+    this.fling = null;
+    const [first] = this.pointers.values();
+    const { target } = event;
+    if (!first?.isTouch || event.pointerType === 'mouse' || !(target instanceof Element)) return;
+    if (!target.closest(FLOATING)) return;
+    event.stopPropagation();
+    this.down(event);
   }
 
   private begin(kind: Kind, moved = false) {
@@ -109,7 +159,8 @@ export class Gestures {
   }
 
   private down(event: PointerEvent) {
-    if (this.pointers.size > 1) return;
+    // A mouse has only one pointer, so anything else still down is left over.
+    if (event.pointerType === 'mouse') this.letGo();
     this.fling = null;
     if (!this.pointers.size) {
       this.muteClick = false;
@@ -122,6 +173,7 @@ export class Gestures {
       isTouch,
       onMap: event.target === this.canvas,
     });
+    if (this.pointers.size > 2) return;
     if (this.pointers.size === 2) {
       for (const id of this.pointers.keys()) this.capture(id);
       this.muteClick = true;
@@ -140,14 +192,20 @@ export class Gestures {
     const pointer = this.pointers.get(event.pointerId);
     const { gesture } = this;
     if (!pointer || !gesture) return;
+    // The button was let go where we couldn't see it.
+    if (!pointer.isTouch && !event.buttons) return this.up(event.pointerId, false);
     pointer.x = event.clientX;
     pointer.y = event.clientY;
+    const place = [...this.pointers.keys()].indexOf(event.pointerId);
+    if (place > 1) return;
     if (!gesture.moved) {
-      const start = gesture.from[[...this.pointers.keys()].indexOf(event.pointerId)] ?? gesture.from[0];
+      const start = gesture.from[place] ?? gesture.from[0];
       if (
         Math.hypot(pointer.x - start.x, pointer.y - start.y) < (pointer.isTouch ? SLACK.touch : SLACK.mouse)
       )
         return;
+      // One finger of a quick two-finger tap stayed down and is now dragging.
+      if (gesture.endedByOther) return this.begin('drag', true);
       gesture.moved = this.muteClick = true;
       if (gesture.kind !== 'two-fingers') {
         this.capture(event.pointerId);
@@ -158,18 +216,20 @@ export class Gestures {
     this.ui.renderer.wake();
   }
 
-  private up(event: PointerEvent, lifted: boolean) {
-    const pointer = this.pointers.get(event.pointerId);
+  private up(id: number, lifted: boolean) {
+    const pointer = this.pointers.get(id);
     const { gesture } = this;
-    this.pointers.delete(event.pointerId);
+    this.pointers.delete(id);
     if (!pointer || !gesture) return;
     if (this.pointers.size) {
       const isQuickTap = lifted && !gesture.moved && performance.now() - gesture.startedAt < QUICK;
-      if (isQuickTap) gesture.endedByOther = true;
-      else {
-        // One finger is still down: carry on from where it is, without a jump.
+      if (isQuickTap) {
+        gesture.endedByOther = true;
+        gesture.from = [...this.pointers.values()].map(({ x, y }) => ({ x, y }));
+      } else {
+        // Carry on with what's still down, from where it is, without a jump.
         this.liftedAt = performance.now();
-        this.begin('drag', true);
+        this.begin(this.pointers.size > 1 ? 'two-fingers' : 'drag', true);
       }
       return;
     }
