@@ -86,6 +86,18 @@ export function launchShip(sheet: ShapeSheet, hull: Hull, ground: number, scale:
     const ring = [corner(from, left), corner(to, left), corner(to, right), corner(from, right)];
     block(sheet, ring, low * scale, high * scale, ground, { piece: PIECE.wall, style: STYLE.flats, seed, level: DETAIL.small, ...look }); // prettier-ignore
   }; // prettier-ignore
+  if (hull.length < 100 * scale) {
+    // A yacht: white all over, with dark windows between its decks.
+    const paint: Look = { piece: PIECE.trim, style: STYLE.shed, seed, level: DETAIL.large };
+    const glass = { piece: PIECE.wall, style: STYLE.glass };
+    block(sheet, hullOutline(hull), -0.35, 3.6 * scale, ground, paint);
+    box(-0.36, 0.18, -0.38, 0.38, 3.6, 5.9, glass);
+    box(-0.42, 0.2, -0.42, 0.42, 5.9, 6.5, paint);
+    box(-0.28, 0.08, -0.3, 0.3, 6.5, 8.7, glass);
+    box(-0.34, 0.1, -0.34, 0.34, 8.7, 9.2, paint);
+    box(-0.14, -0.06, -0.12, 0.12, 9.2, 11.6, paint);
+    return;
+  }
   block(sheet, hullOutline(hull), -0.35, FREEBOARD * scale, ground, { piece: PIECE.hull, style: STYLE.shed, seed, level: DETAIL.large }); // prettier-ignore
 
   const white = { piece: PIECE.trim, style: STYLE.shed };

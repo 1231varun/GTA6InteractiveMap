@@ -1,6 +1,7 @@
 import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat, ShaderMaterial, Vector2, Vector4, type WebGLRenderer,
 } from 'three'; // prettier-ignore
+import { OPEN_WATER } from '../../data/landmark-sites';
 import { STATE_SCALE, stateFrame } from '../../domain/state-frame';
 import { EDGE_STEP, SHORE_STEP, TILE, type SurveyInfo } from '../../domain/survey-format';
 import type { Halves } from '../world/prepare';
@@ -157,15 +158,26 @@ const f = (n: number) => n.toFixed(5);
 const SURFACE = (scale: number, across: number) => /* glsl */ `
 uniform sampler2D uBaseA,uBaseB,uMiddleA,uMiddleB,uMiddleReady,uNearA,uNearB,uNearReady,uCloseA,uCloseB,uCloseReady;
 uniform vec4 uMiddleAt,uNearAt,uCloseAt;
+float gShore; // from the state-wide picture, where jetties and posts have been taken out
 bool sharper(vec2 p, vec4 at, sampler2D ready, out vec2 uv){ if(at.z<=0.) return false; vec2 off=abs(p-at.xy); uv=(p-uFrom)/(at.w*${f(across)});
   if(max(off.x,off.y)>at.z-at.w*.02) return false; return texture2D(ready,(floor(uv*${f(across)})+.5)/${f(across)}).r>.5; }
 void surfaceAt(vec2 p, vec2 uv, out vec4 a, out vec4 b){ vec2 t;
   // Read first and outside any branch, so the graphics card can tell how far apart pixels are.
   a=texture2D(uBaseA,uv); b=texture2D(uBaseB,uv);
+  gShore=(a.r*255.-128.)*${f(SHORE_STEP * scale)};
   if(sharper(p,uCloseAt,uCloseReady,t)){ a=texture2D(uCloseA,t); b=texture2D(uCloseB,t); }
   else if(sharper(p,uNearAt,uNearReady,t)){ a=texture2D(uNearA,t); b=texture2D(uNearB,t); }
   else if(sharper(p,uMiddleAt,uMiddleReady,t)){ a=texture2D(uMiddleA,t); b=texture2D(uMiddleB,t); }
   a=(a*255.-128.)*vec4(${f(SHORE_STEP * scale)},${f(EDGE_STEP * scale)},${f(EDGE_STEP * scale)},${f(EDGE_STEP * scale)}); b=(b*255.-128.)*${f(EDGE_STEP * scale)}; }
+// as far from any edge as the layers can say
+const float NOTHING=${f(-128 * EDGE_STEP * scale)};
+float openWater(vec2 p){ return ${OPEN_WATER.filter((o) => !o.keepsPier)
+  .map(({ game, reach }) => {
+    const [x, y] = stateFrame.toMap(game);
+    const r = reach * scale;
+    return `(1.-smoothstep(${f(r * 0.85)},${f(r)},distance(p,vec2(${f(x)},${f(y)}))))`;
+  })
+  .join('+')}; }
 float band(float v,float w,float a){ return 1.-smoothstep(w-a,w+a,abs(v)); }
 float over(float v,float a){ return smoothstep(-a,a,v); }`;
 
@@ -200,7 +212,8 @@ void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B);
   bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
   vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,.8,0.,1.); }
-  A.r=mix(A.r,min(A.r,-2.8),1.-smoothstep(.03,.42,cb.g)); // platforms and posts in the sea aren't land
+  A.r=mix(A.r,min(A.r,gShore),1.-smoothstep(.03,.42,cb.g)); // platforms and posts in the sea aren't land
+  float bare=openWater(p); A.gba=mix(A.gba,vec3(NOTHING),bare); B=mix(B,vec4(NOTHING),bare);
   float px=uPx*distance(cameraPosition,vP)/uD, far=smoothstep(.25,1.1,px), near=1.-smoothstep(.05,.2,px), d=A.r, aa=max(px*.6,.012);
   float road=A.g, hwy=A.b, paved=A.a, sand=B.r, house=B.g, rail=B.b, deck=B.b, lane=B.a;
   // Each surface works out only what it needs. Most of a city is road and paving, which need little.
@@ -304,7 +317,8 @@ uniform float uD; varying vec3 vP; varying vec3 vNn; ${NOISE} ${FOG} ${SURFACE(s
 void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B); bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
   vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,.8,0.,1.); }
-  A.r=mix(A.r,min(A.r,-2.8),1.-smoothstep(.03,.42,cb.g)); // platforms and posts in the sea aren't land
+  A.r=mix(A.r,min(A.r,gShore),1.-smoothstep(.03,.42,cb.g)); // platforms and posts in the sea aren't land
+  float bare=openWater(p); A.gba=mix(A.gba,vec3(NOTHING),bare); B=mix(B,vec4(NOTHING),bare);
   float px=uPx*distance(cameraPosition,vP)/uD, aa=max(px*.6,.012), d=A.r;
   vec3 sea=mix(c_shallow,c_mid,smoothstep(.0,.35,cb.a)); sea=mix(sea,c_deep,smoothstep(.4,.95,cb.a));
   sea=mix(sea,c_city*.96,over(B.b,aa)*(1.-over(max(A.g,A.b),aa)));

@@ -14,23 +14,29 @@ export interface Hull {
   turn: number;
 }
 
-/** The tightest box around an outline. Its length runs along `turn`. */
+/** The tightest box around an outline. Its length runs along `turn`. One of its sides always lies along a wall. */
 export function boxAround(outline: readonly Vec2[]): Hull {
   let best: Hull | null = null;
-  for (let degrees = 0; degrees < 180; degrees += 3) {
+  const tried = new Set<number>();
+  for (let k = 0; k < outline.length; k++) {
+    const [p, q] = [outline[k], outline[(k + 1) % outline.length]];
+    const degrees = Math.round((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI + 180) % 90;
+    if (tried.has(degrees)) continue;
+    tried.add(degrees);
     const turn = (degrees * Math.PI) / 180;
     const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
-    const along = outline.map(([x, y]) => x * dx + y * dy);
-    const across = outline.map(([x, y]) => y * dx - x * dy);
-    const [a0, a1, b0, b1] = [
-      Math.min(...along),
-      Math.max(...along),
-      Math.min(...across),
-      Math.max(...across),
-    ];
-    const [length, width, u, v] = [a1 - a0, b1 - b0, (a0 + a1) / 2, (b0 + b1) / 2];
-    if (length < width || (best && length * width >= best.length * best.width)) continue;
-    best = { x: u * dx - v * dy, y: u * dy + v * dx, length, width, turn };
+    let [a0, a1, b0, b1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [x, y] of outline) {
+      const [a, b] = [x * dx + y * dy, y * dx - x * dy];
+      if (a < a0) a0 = a;
+      if (a > a1) a1 = a;
+      if (b < b0) b0 = b;
+      if (b > b1) b1 = b;
+    }
+    const [along, across, u, v] = [a1 - a0, b1 - b0, (a0 + a1) / 2, (b0 + b1) / 2];
+    if (best && along * across >= best.length * best.width) continue;
+    const isLong = along >= across;
+    best = { x: u * dx - v * dy, y: u * dy + v * dx, length: isLong ? along : across, width: isLong ? across : along, turn: isLong ? turn : turn + Math.PI / 2 }; // prettier-ignore
   }
   return best!;
 }
@@ -63,14 +69,15 @@ function waterAround(land: SurveyedLand, { outline, x, y }: Footing, metres: num
 export function shipOf(land: SurveyedLand, parts: readonly Footing[]): Hull | null {
   const metre = land.scale;
   const outline = parts.flatMap((part) => part.outline);
-  if (Math.max(...parts.map((part) => part.reach)) < 22 * metre || outline.length > 400) return null;
+  if (Math.max(...parts.map((part) => part.reach)) < 9 * metre || outline.length > 400) return null;
   const hull = boxAround(outline);
   const [length, width] = [hull.length / metre, hull.width / metre];
-  if (length < 100 || length > 300 || width < 13 || width > 55 || length / width < 3.2) return null;
+  if (length < 45 || length > 300 || width < 11 || width > 55 || length / width < 3.2) return null;
   const area = parts.reduce((sum, part) => sum + part.area, 0);
   if (area < hull.length * hull.width * 0.62) return null;
   const around = hullOutline(hull, 26 * metre);
-  if (around.filter(([x, y]) => land.shoreAt(x, y) < 0).length < around.length * 0.35) return null;
+  const water = around.filter(([x, y]) => land.shoreAt(x, y) < 0).length / around.length;
+  if (water < 0.35) return null;
   // The bow is the end that narrows.
   const [dx, dy] = [Math.cos(hull.turn), Math.sin(hull.turn)];
   const widthAt = (end: 1 | -1) => {
@@ -79,15 +86,32 @@ export function shipOf(land: SurveyedLand, parts: readonly Footing[]): Hull | nu
       .map(([x, y]) => Math.abs((y - hull.y) * dx - (x - hull.x) * dy));
     return across.reduce((sum, v) => sum + v, 0) / (across.length || 1);
   };
-  return widthAt(1) <= widthAt(-1) ? hull : { ...hull, turn: hull.turn + Math.PI };
+  const [front, back] = [widthAt(1), widthAt(-1)];
+  // Anything shorter than a freighter has to look like a boat: afloat all round, with a pointed bow.
+  if (length < 100 && (water < 0.9 || Math.min(front, back) > Math.max(front, back) * 0.75)) return null;
+  return front <= back ? hull : { ...hull, turn: hull.turn + Math.PI };
 }
+
+/** The floor of a house out in open water, in metres above it. */
+export const ALONE = 3.6;
 
 /** How far above the water a building's floor is, in metres. 0 when it stands on land. */
 export function liftOf(land: SurveyedLand, building: Footing): number {
   if (building.area > 2500 * land.scale ** 2) return 0;
   const shore = land.shoreAt(building.x, building.y) / land.scale;
   const isAlone = shore < 14 && waterAround(land, building, 14) > 0.95;
-  return isAlone ? 3.6 : shore < -2 ? 1.6 : 0;
+  return isAlone ? ALONE : shore < -2 ? 1.6 : 0;
+}
+
+/** Wide enough for rooms, and not stretched out like a bridge. */
+function isRoomy(land: SurveyedLand, { outline }: Footing): boolean {
+  const { length, width } = boxAround(outline);
+  return width > 7 * land.scale && length < width * 2.2;
+}
+
+/** A flat part of a house over water that's too narrow for rooms is its jetty. */
+export function isJetty(land: SurveyedLand, { outline }: Footing): boolean {
+  return boxAround(outline).width < 6.5 * land.scale;
 }
 
 /**
@@ -97,5 +121,6 @@ export function liftOf(land: SurveyedLand, building: Footing): number {
 export function isDeckOnly(land: SurveyedLand, parts: readonly Footing[]): boolean {
   const { length, width } = boxAround(parts.flatMap((part) => part.outline));
   if (length < 24 * land.scale || length < width * 3) return false;
+  if (parts.some((part) => isRoomy(land, part))) return false;
   return parts.reduce((sum, part) => sum + waterAround(land, part, 12), 0) > parts.length * 0.3;
 }

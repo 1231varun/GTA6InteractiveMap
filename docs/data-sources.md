@@ -63,7 +63,7 @@ It takes about twelve minutes. Add `--buildings` or `--hills` to redo only those
 - **Roads** (`strokes.ts`): each road's true centre is found by looking for both edges along the way, then smoothed into a curve. Its edges are drawn from that curve wherever they agree with the source.
 - **Signs** (`signs.ts`): helipads, police stations and hospitals are read from the small signs on their roofs.
 
-Two things the survey got wrong are put right while the map loads, so the files don't have to be built again: roads taken for water (`src/domain/dry-roads.ts`), and jetties and posts taken for land (`greens.ts`). Ships, stilt houses and old bridges look like any other building in the survey, and are told apart by their shape and the water around them (`at-sea.ts`).
+Two things the survey got wrong are put right while the map loads, so the files don't have to be built again: roads taken for water (`src/domain/dry-roads.ts`), and jetties and posts taken for land (`platforms.ts`). Things the game's map shows on the sea floor, such as the Freighter Wreck, are listed under `OPEN_WATER` in `landmark-sites.ts` and left out. Ships, stilt houses and old bridges look like any other building in the survey, and are told apart by their shape and the water around them (`at-sea.ts`).
 
 Heights are known for a few hundred roofs, where a marker stands on top. Other buildings get an estimate from those around them.
 

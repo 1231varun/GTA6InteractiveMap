@@ -1,8 +1,10 @@
 import { RUNWAYS } from '../../data/runways';
 import { AROUND_BASE } from '../../data/airbase';
+import { OPEN_WATER } from '../../data/landmark-sites';
 import type { Party } from '../../domain/crowds';
 import { planGreens } from '../../domain/greens';
 import type { GroundGrid } from '../../domain/ground-grid';
+import { clearPlatforms } from '../../domain/platforms';
 import { STATE_SCALE, stateFrame } from '../../domain/state-frame';
 import { planPlanes } from '../../domain/street-life';
 import {
@@ -104,6 +106,7 @@ function planGround(
 
 /** Turns the survey into everything the map draws, one part at a time. Runs in a worker, so the page stays smooth. */
 export function* prepareWorld(survey: Survey, wishes: Wishes): Generator<WorldPart> {
+  const cleared = clearPlatforms(survey, OPEN_WATER);
   const runways = RUNWAYS.map(({ from, to, width }): SurveyLine => {
     const half = width / 2;
     return { kind: 'runway', width, points: [[...from], [...to]], halves: [half, half], gaps: [0, 0] };
@@ -111,7 +114,7 @@ export function* prepareWorld(survey: Survey, wishes: Wishes): Generator<WorldPa
   const lines = [...survey.lines.filter((l) => l.kind !== 'runway'), ...runways];
   const land = new SurveyedLand({ ...survey, lines }, stateFrame, STATE_SCALE, measuredPlaces);
   // The docks are the one place where open ground really is a concrete yard.
-  const greens = planGreens(land, [{ ...measuredPlaces.port, radius: 26 }]);
+  const greens = planGreens(land, [{ ...measuredPlaces.port, radius: 26 }], cleared);
   yield { part: 'ground', ...planGround(land, land.ground, greens, wishes.isLight) };
 
   const { buildings, sites, helipads } = planBuildings(survey, land, wishes.doors);

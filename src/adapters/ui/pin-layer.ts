@@ -2,7 +2,7 @@ import type { Projected } from '../../application/ports';
 import { iconOf } from '../../data/kinds';
 import { clamp } from '../../domain/geometry';
 import type { Pin } from '../../domain/pins';
-import { LIFT, PinSprites, type PinLook } from './pin-sprites';
+import { LIFT, PinSprites, SMALLEST, type PinLook } from './pin-sprites';
 
 export interface PinMark {
   /** Position on the map. It never changes while the mark exists. */
@@ -20,18 +20,23 @@ export interface PinMark {
   radius: number;
 }
 
-/** Radius when far out, and when close enough to read the icon. */
-const SMALL = 5;
+/** Radius from afar and from close by. The icon is readable at both. */
+const SMALL = 9.5;
 const LARGE = 12;
-const SMALLEST = 3.5;
 const TOUCH_REACH = 13;
 const MOUSE_REACH = 4;
 
 const toHalfPixel = (radius: number) => Math.round(radius * 2) / 2;
-/** Bigger as you zoom in. */
+/** 0 from afar, 1 from close by. */
+const closenessOf = (unitsPerPixel: number) => clamp(Math.log2(0.42 / unitsPerPixel) / 2.5, 0, 1);
+
+/** A little bigger as you zoom in. */
 export function pinRadius(unitsPerPixel: number, isPhone: boolean) {
-  const closeness = clamp(Math.log2(0.42 / unitsPerPixel) / 2.5, 0, 1);
-  return (SMALL + (LARGE - SMALL) * closeness) * (isPhone ? 1.14 : 1);
+  return (SMALL + (LARGE - SMALL) * closenessOf(unitsPerPixel)) * (isPhone ? 1.14 : 1);
+}
+/** Pins closer together than this many screen pixels become one. From afar there are so many that each needs room. */
+export function pinSpacing(unitsPerPixel: number, isPhone: boolean) {
+  return pinRadius(unitsPerPixel, isPhone) * (3 - 1.75 * closenessOf(unitsPerPixel));
 }
 
 /**

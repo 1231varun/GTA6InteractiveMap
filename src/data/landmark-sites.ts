@@ -69,6 +69,7 @@ export const LANDMARK_SITES: LandmarkSite[] = [
   { model: 'lighthouse', name: 'Catalan Key Lighthouse', game: [-398, -2851], height: 29, replaces: true, color: '#ffffff' }, // prettier-ignore
   { model: 'lighthouse', name: 'North coast lighthouse', game: [-3988, 8616], height: 30, color: '#d9584f' },
   { model: 'lighthouse', name: 'Offshore light', game: [-3004, -7257], height: 43, color: '#b65a45' },
+  { model: 'lighthouse', name: 'Isolated lighthouse', game: [-2271, -8323], height: 43, replaces: true, color: '#b65a45' }, // prettier-ignore
 
   { model: 'watchtower', name: 'Stone Hills Watchtower', game: [-4254, 6547], turn: 20, replaces: true },
   { model: 'watchtower', name: 'Kalaga Watchtower', game: [-3062, 7092], turn: 70, replaces: true },
@@ -112,6 +113,26 @@ export const CLUB_SITES: { name: string; game: Vec2 }[] = [
   { name: 'Delights Cabaret', game: [-6362, 3589] },
   { name: 'The Rusty Anchor', game: [-2246, -5274] },
   { name: 'Effluvia', game: [1467, 1339] },
+];
+
+/** Spots that should be plain water, within so many metres. */
+export interface OpenWater {
+  name: string;
+  game: Vec2;
+  reach: number;
+  /** Anything that stands there is kept, and only what's drawn on the water goes. */
+  keepsBuildings?: boolean;
+  /** A pier runs past it, and stays. */
+  keepsPier?: boolean;
+}
+
+/** The game's map draws these in detail, which the survey took for land and houses. */
+export const OPEN_WATER: OpenWater[] = [
+  // On the sea floor, but shown from above.
+  { name: 'Freighter Wreck', game: [-1290, -6186], reach: 125 },
+  { name: 'Kraken Sculpture', game: [2413, -1759], reach: 45 },
+  { name: 'Houseboat at Vice Beach Marina', game: [1308, -50], reach: 27, keepsPier: true },
+  { name: 'Jetty of a stilt house', game: [86, -3054], reach: 34, keepsBuildings: true },
 ];
 
 /** Towers in the city whose real height is known, in metres. */

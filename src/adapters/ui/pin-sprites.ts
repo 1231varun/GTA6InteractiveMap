@@ -19,10 +19,8 @@ export interface Sprite {
   tipY: number;
 }
 
-/** Below this the drop is too small for an icon to be more than a smudge. */
-export const ICON_RADIUS = 8.5;
-/** And below this a number would cover the icon. */
-const COUNT_RADIUS = 10.5;
+/** Any smaller, and an icon would be no more than a smudge. No pin is. */
+export const SMALLEST = 8.5;
 const INK = '#0e0d1d';
 const FOUND = '#716a96';
 const ACCENT = '#fff5c9';
@@ -55,7 +53,7 @@ export class PinSprites {
     this.sprites.clear();
   }
   get(look: PinLook): Sprite {
-    const badge = look.count > 1 && look.radius >= COUNT_RADIUS ? Math.min(look.count, 100) : 1;
+    const badge = Math.min(look.count, 100);
     const key = [look.category, look.icon.icon, look.radius, look.found, look.state, badge].join();
     const known = this.sprites.get(key);
     if (known) return known;
@@ -97,18 +95,18 @@ export class PinSprites {
     g.fillStyle = found ? FOUND : colorOf(category);
     g.fill(shape);
 
-    if (r >= ICON_RADIUS) {
-      g.save();
-      g.translate(0, -r * LIFT);
-      g.scale((r * 1.36) / 24, (r * 1.36) / 24);
-      g.translate(-12, -12);
-      g.fillStyle = g.strokeStyle = found ? '#fff' : INK;
-      g.lineWidth = 2.3;
-      g.lineCap = 'round';
-      if (icon.line) g.stroke(pathOf(icon));
-      else g.fill(pathOf(icon));
-      g.restore();
-    }
+    // Small icons fill more of the drop, with bolder lines, so they still read.
+    const size = r * (r < 10.5 ? 1.5 : 1.36);
+    g.save();
+    g.translate(0, -r * LIFT);
+    g.scale(size / 24, size / 24);
+    g.translate(-12, -12);
+    g.fillStyle = g.strokeStyle = found ? '#fff' : INK;
+    g.lineWidth = r < 10.5 ? 2.7 : 2.3;
+    g.lineCap = 'round';
+    if (icon.line) g.stroke(pathOf(icon));
+    else g.fill(pathOf(icon));
+    g.restore();
     if (count > 1) this.paintCount(g, count, r);
     return { image, tipX, tipY };
   }
@@ -119,7 +117,7 @@ export class PinSprites {
     g.textBaseline = 'middle';
     const half = Math.max(6.5, g.measureText(text).width / 2 + 3.5);
     const x = Math.min(r * 0.8, r + 8 - half);
-    const y = -r * (LIFT + 0.72);
+    const y = -r * (LIFT + 0.72) - (r < 10.5 ? 2 : 0);
     g.beginPath();
     g.roundRect(x - half, y - 6.5, half * 2, 13, 6.5);
     g.fillStyle = INK;

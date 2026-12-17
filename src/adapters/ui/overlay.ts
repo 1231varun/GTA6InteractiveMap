@@ -5,9 +5,9 @@ import type { Pin } from '../../domain/pins';
 import type { Place } from '../../domain/places';
 import type { Ui } from './context';
 import { $, esc } from './dom';
-import { PinLayer, pinRadius, type PinMark } from './pin-layer';
+import { PinLayer, pinRadius, pinSpacing, type PinMark } from './pin-layer';
 import { titleOf } from './pin-row';
-import { ICON_RADIUS, LIFT } from './pin-sprites';
+import { LIFT } from './pin-sprites';
 import { viewKey } from './view-key';
 
 type Box = [left: number, top: number, right: number, bottom: number];
@@ -41,7 +41,7 @@ export class Overlay {
   private pointer: Vec2 | null = null;
   private marks: { element: HTMLElement; at: Vec2 }[] = [];
   private named: PinMark[] = [];
-  private zoomStep: number | null = null;
+  private grouping = '';
   private lastView = '';
   private groupedAt = 0;
   private laidOutAt = 0;
@@ -100,15 +100,40 @@ export class Overlay {
     // Your own pins and the written guide come first, so they're never hidden behind the rest.
     const rank = (p: Pin) => (p.cat === 'mine' ? 0 : p.imported ? 2 : 1);
     shown.sort((a, b) => rank(a) - rank(b));
-    const apart = renderer.pixel * pinRadius(renderer.pixel, layout.isPhone) * 1.25;
+    const onScreen = this.groundToScreen();
     const toMark = (x: number, y: number, items: Pin[], isSelected = false): PinMark => ({
       x, y, items, isSelected, height: renderer.heightAt(x, y), isFound: items.every((p) => guide.isFound(p)),
       left: 0, top: 0, isVisible: false, radius: 0,
     }); // prettier-ignore
-    const marks = stack(shown, (p) => guide.positionOf(p), apart).map((s) => toMark(s.x, s.y, s.items));
+    const marks = stack(shown, (p) => onScreen(guide.positionOf(p)), pinSpacing(renderer.pixel, layout.isPhone))
+      .map(({ items }) => toMark(...guide.positionOf(items[0]), items)); // prettier-ignore
     if (selected && !blocked) marks.push(toMark(...guide.positionOf(selected), [selected], true));
     this.pins.setMarks(marks);
     this.dirty = true;
+  }
+
+  /**
+   * How the ground lies on screen, in pixels, as if all of it were at the middle of the view. Sliding the map changes
+   * nothing, so groups only change when it's zoomed, turned or tilted.
+   */
+  private groundToScreen(): (at: Vec2) => Vec2 {
+    const { renderer } = this.ui;
+    const { x, z } = renderer.goal;
+    const step = renderer.pixel * 20;
+    const [ax, ay] = renderer.project(x, z, 0, 0);
+    const [bx, by] = renderer.project(x + step, z, 0, 0);
+    const [cx, cy] = renderer.project(x, z + step, 0, 0);
+    const [a, b, c, d] = [(bx - ax) / step, (by - ay) / step, (cx - ax) / step, (cy - ay) / step];
+    return ([px, py]) => [px * a + py * c, px * b + py * d];
+  }
+  /** Changes whenever the pins need grouping again: every bit of zoom, turn or tilt that makes a difference. */
+  private groupingKey() {
+    const { pixel } = this.ui.renderer;
+    const toScreen = this.groundToScreen();
+    const [[ax, ay], [bx, by]] = [toScreen([pixel, 0]), toScreen([0, pixel])];
+    const turn = Math.round((Math.atan2(ay - bx, ax + by) * 180) / Math.PI / 12);
+    const tilt = Math.round(Math.abs(ax * by - ay * bx) * 8);
+    return [Math.round(Math.log2(pixel) * 5), turn, tilt].join();
   }
 
   /* ── Pointing at pins ── */
@@ -179,9 +204,9 @@ export class Overlay {
     const now = performance.now();
     const busy = this.isBusy();
     // Regroup at most a few times a second during a pinch.
-    const step = Math.round(Math.log2(renderer.pixel) * 5);
-    if (step !== this.zoomStep && (!busy || now - this.groupedAt > REGROUP_PAUSE)) {
-      this.zoomStep = step;
+    const grouping = this.groupingKey();
+    if (grouping !== this.grouping && (!busy || now - this.groupedAt > REGROUP_PAUSE)) {
+      this.grouping = grouping;
       this.groupedAt = now;
       this.regroup();
     }
@@ -216,8 +241,8 @@ export class Overlay {
     const { pixel } = renderer;
     const [width, height] = renderer.size;
     const wanted = guide.settings.labels && maps.isDrawn;
-    // Names may cross the small drops, but not pins big enough to carry an icon.
-    const taken: Box[] = this.pins.visible.filter((m) => m.radius >= ICON_RADIUS).map((m) => this.boxOf(m));
+    // From afar, names may cross the pins. Closer in there's room to keep clear of them.
+    const taken: Box[] = pixel > 0.3 ? [] : this.pins.visible.map((m) => this.boxOf(m));
     const names: Box[] = [];
     for (const label of this.labels) {
       const { tier } = label.place;

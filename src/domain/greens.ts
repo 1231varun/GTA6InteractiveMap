@@ -7,7 +7,6 @@ import type { SurveyedLand } from './surveyed-land';
 export const GREENEST = 200;
 /** The lowest share on ordinary ground. Below it are jetties, platforms and posts that the survey took for land. */
 export const PAVED = 110;
-const LARGEST_PLATFORM = 25;
 /** From here up to 255, how much a water is like a pond or a canal rather than the sea. */
 const POND_FROM = 209;
 const POND = 255;
@@ -30,7 +29,12 @@ const AIRFIELD = 34;
  * It also marks ponds and canals, which have grassy banks and darker water than the sea, and things standing in the
  * sea that aren't land. One number for each cell of the cover picture.
  */
-export function planGreens(land: SurveyedLand, yards: readonly { x: number; y: number; radius: number }[]) {
+export function planGreens(
+  land: SurveyedLand,
+  yards: readonly { x: number; y: number; radius: number }[],
+  /** Cells where the shore has to come from the state-wide picture, because the sharper ones are wrong there. */
+  cleared?: Uint8Array,
+) {
   const { info, cover, base, relief } = land.survey;
   const { width, height, cell } = info.cover;
   const step = info.cover.cell * land.scale;
@@ -127,46 +131,6 @@ export function planGreens(land: SurveyedLand, yards: readonly { x: number; y: n
     if (isHigh[j * width + c] && toBuilding[j * width + c] * cell >= POOLSIDE) mark(c, j, POND);
   }
 
-  // Jetties, platforms and posts are small, built, and alone in the sea. Left as land, each would get its own beach.
-  // The thinnest only come close to counting as land here, but do in the sharper pictures.
-  const NEARLY = 8;
-  const isDry = (i: number) => base[i * SURFACE_LAYERS + SURFACE.shore] >= 128 - NEARLY;
-  const isBuilt = (i: number) =>
-    [SURFACE.paved, SURFACE.building, SURFACE.rail].some(
-      (layer) => base[i * SURFACE_LAYERS + layer] >= 128 - NEARLY,
-    ) && base[i * SURFACE_LAYERS + SURFACE.sand] < 128;
-  /** 1 once looked at, 2 when it's part of real land. */
-  const state = new Uint8Array(seen.length);
-  const hasLand = new Uint8Array(width * height);
-  const platforms: number[][] = [];
-  for (let start = 0; start < state.length; start++) {
-    if (state[start] || !isDry(start)) continue;
-    const body = [start];
-    state[start] = 1;
-    let isLand = false;
-    for (let k = 0; k < body.length && !isLand; k++)
-      for (const next of [body[k] - 1, body[k] + 1, body[k] - fine, body[k] + fine]) {
-        if (next < 0 || next >= state.length || !isDry(next)) continue;
-        if (state[next] === 2 || body.length > LARGEST_PLATFORM) isLand = true;
-        else if (!state[next]) {
-          state[next] = 1;
-          body.push(next);
-        }
-      }
-    const [c, j] = cellOf(start);
-    const isAtSea = relief[j * width + c] === 0 && greens[j * width + c] < POND_FROM;
-    if (!isLand && isAtSea && body.filter(isBuilt).length > body.length * 0.3) platforms.push(body);
-    else
-      for (const i of body) {
-        state[i] = 2;
-        hasLand[cellOf(i)[1] * width + cellOf(i)[0]] = 1;
-      }
-  }
-  for (const i of platforms.flat()) {
-    const [c, j] = cellOf(i);
-    for (let b = Math.max(0, j - 1); b <= Math.min(height - 1, j + 1); b++)
-      for (let a = Math.max(0, c - 1); a <= Math.min(width - 1, c + 1); a++)
-        if (!hasLand[b * width + a]) greens[b * width + a] = 0;
-  }
+  if (cleared) for (let i = 0; i < greens.length; i++) if (cleared[i] && greens[i] < POND_FROM) greens[i] = 0;
   return greens;
 }
