@@ -1,3 +1,4 @@
+import type { Hull } from './at-sea';
 import type { Vec2 } from './geometry';
 import type { InteriorKind } from './interiors';
 import type { SurveyBuilding } from './survey-format';
@@ -17,7 +18,14 @@ export interface Footing {
 /** A building of the measured land, standing where it really does. */
 export type SurveyedBuilding = Footing &
   Pick<SurveyBuilding, 'isLarge' | 'roof' | 'ridge' | 'isOnTop' | 'isJoined'>;
-export type RaisedBuilding = SurveyedBuilding & Extent;
+export type RaisedBuilding = SurveyedBuilding &
+  Extent & {
+    /** Metres from the water up to the floor, for one that stands on posts. */
+    lift?: number;
+    /** Nothing but a deck: an old bridge, a jetty or a boardwalk. */
+    isDeck?: boolean;
+    ship?: Hull;
+  };
 
 export function footingOf(outline: readonly Vec2[]): Footing {
   const n = outline.length;

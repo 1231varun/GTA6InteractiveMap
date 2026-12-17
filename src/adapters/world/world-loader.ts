@@ -1,3 +1,4 @@
+import type { SurveyInfo } from '../../domain/survey-format';
 import type { SurveyFiles } from '../survey/survey-files';
 import type { GroundPlan, Halves, Wishes, WorldPart } from './prepare';
 import type { Order, Reply } from './world-worker';
@@ -14,6 +15,7 @@ export class WorldStream {
   private constructor(
     private readonly worker: Worker,
     private readonly files: SurveyFiles,
+    private readonly levels: SurveyInfo['levels'],
     readonly ground: GroundPlan,
   ) {
     worker.onmessage = ({ data }: MessageEvent<Reply>) => this.receive(data);
@@ -27,6 +29,7 @@ export class WorldStream {
   ): Promise<WorldStream | null> {
     const packed = await files.overview(onProgress);
     if (!packed) return null;
+    const { levels } = packed.info;
     const worker = new WorldWorker();
     try {
       const ground = await new Promise<GroundPlan>((resolve, reject) => {
@@ -38,7 +41,7 @@ export class WorldStream {
         const order: Order = { do: 'prepare', ...packed, wishes };
         worker.postMessage(order, packed.files);
       });
-      return new WorldStream(worker, files, ground);
+      return new WorldStream(worker, files, levels, ground);
     } catch (error) {
       worker.terminate();
       console.warn("The measured land couldn't be prepared, so the drawn one is used instead.", error);
@@ -57,7 +60,8 @@ export class WorldStream {
     return new Promise((resolve) => {
       const id = this.count++;
       this.waiting.set(id, resolve);
-      const order: Order = { do: 'tile', id, file };
+      const cell = this.levels.find((l) => l.name === level)?.cell ?? 1;
+      const order: Order = { do: 'tile', id, file, cell };
       this.worker.postMessage(order, [file]);
     });
   }

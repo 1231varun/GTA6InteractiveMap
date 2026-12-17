@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scaledFrame } from './frames';
-import { GREENEST, planGreens } from './greens';
+import { GREENEST, PAVED, planGreens } from './greens';
 import { COVER, COVER_LAYERS, SHORE_STEP, SURFACE, SURFACE_LAYERS } from './survey-format';
 import { SurveyedLand } from './surveyed-land';
 
@@ -44,7 +44,7 @@ describe('greens', () => {
 
   it('covers open ground with lawn, but not the gaps between towers', () => {
     expect(at(greens, 450, 800)).toBe(GREENEST);
-    expect(at(greens, 900, 190)).toBeLessThan(20);
+    expect(at(greens, 900, 190)).toBe(PAVED);
   });
 
   it('marks ponds and canals, and leaves the sea and swimming pools alone', () => {
@@ -58,6 +58,6 @@ describe('greens', () => {
   it('keeps a working yard paved', () => {
     const [x, y] = [450 * 0.0725, (800 - 960) * 0.0725];
     const paved = planGreens(land, [{ x, y, radius: 4 }]);
-    expect(at(paved, 450, 800)).toBe(0);
+    expect(at(paved, 450, 800)).toBe(PAVED);
   });
 });

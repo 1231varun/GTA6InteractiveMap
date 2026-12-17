@@ -199,7 +199,8 @@ uniform float uD,uRise; varying vec3 vP; varying vec3 vNn; ${NOISE} ${WAVES} ${F
 void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B);
   bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
-  vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,0.,0.,1.); }
+  vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,.8,0.,1.); }
+  A.r=mix(A.r,min(A.r,-2.8),1.-smoothstep(.03,.42,cb.g)); // platforms and posts in the sea aren't land
   float px=uPx*distance(cameraPosition,vP)/uD, far=smoothstep(.25,1.1,px), near=1.-smoothstep(.05,.2,px), d=A.r, aa=max(px*.6,.012);
   float road=A.g, hwy=A.b, paved=A.a, sand=B.r, house=B.g, rail=B.b, deck=B.b, lane=B.a;
   // Each surface works out only what it needs. Most of a city is road and paving, which need little.
@@ -226,7 +227,7 @@ void main(){
   deep=max(deep,3.*(1.-over(sand+.5,.3))); if(outside) deep=24.7;
   vec3 col=vec3(0.);
   // ponds and canals are marked in the plan for the greens
-  float natural=smoothstep(.82,.98,cb.g), green=min(1.,cb.g*1.275); gMurk=natural;
+  float natural=smoothstep(.82,.98,cb.g), green=clamp((cb.g-.431)*2.833,0.,1.); gMurk=natural;
   if(d<aa){ col=water(p,max(0.,deep),n,px,far);
     // at night pools are lit from within, and the bay holds long, broken reflections of the neon on its shores
     if(fall>.01){ vec3 V=normalize(cameraPosition-vP); vec2 across=normalize(vec2(viewMatrix[0][0],viewMatrix[2][0])+1e-5), to=vec2(-across.y,across.x), s=vec2(dot(p,across),dot(p,to)); if(dot(to,V.xz)<0.) to=-to; vec2 shore=townAt(p-to*2.2)+townAt(p-to*6.);
@@ -302,7 +303,8 @@ const STREETS = (scale: number, across: number) => /* glsl */ `
 uniform float uD; varying vec3 vP; varying vec3 vNn; ${NOISE} ${FOG} ${SURFACE(scale, across)}
 void main(){
   vec2 p=vP.xz, uv=(p-uFrom)/uSize; vec4 A,B; surfaceAt(p,uv,A,B); bool outside=uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.;
-  vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,0.,0.,1.); }
+  vec4 ca=texture2D(uCoverA,uv), cb=texture2D(uCoverB,uv); if(outside){ A=vec4(-9.); B=vec4(-9.); ca=vec4(0.); cb=vec4(0.,.8,0.,1.); }
+  A.r=mix(A.r,min(A.r,-2.8),1.-smoothstep(.03,.42,cb.g)); // platforms and posts in the sea aren't land
   float px=uPx*distance(cameraPosition,vP)/uD, aa=max(px*.6,.012), d=A.r;
   vec3 sea=mix(c_shallow,c_mid,smoothstep(.0,.35,cb.a)); sea=mix(sea,c_deep,smoothstep(.4,.95,cb.a));
   sea=mix(sea,c_city*.96,over(B.b,aa)*(1.-over(max(A.g,A.b),aa)));

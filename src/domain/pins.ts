@@ -95,6 +95,15 @@ export interface Addition {
   place?: string;
 }
 
+/** A better position for a pin. */
+export interface Move {
+  game: Vec2;
+  /** Set when the old town was wrong too. */
+  place?: string;
+  /** Only the right area, because no source gives the exact spot. */
+  approximate?: boolean;
+}
+
 /** Everything written about the pins, kept apart from where they are. */
 export interface GuideBook {
   notes?: Readonly<Record<string, MarkerNote>>;
@@ -103,7 +112,7 @@ export interface GuideBook {
   labels?: Readonly<Record<string, string>>;
   /** Written entries and the marker that shows the same thing. */
   sameAs?: Readonly<Record<string, string>>;
-  moved?: Readonly<Record<string, { game: Vec2; place: string }>>;
+  moved?: Readonly<Record<string, Move>>;
 }
 
 type MarkerRow = [id: string, x: number, y: number, name: string | 0, low?: number, code?: string];
@@ -143,17 +152,19 @@ export function buildPins(
   };
   const settle = (at: Vec2, atSea: boolean): Vec2 => (atSea ? at : landform.ashore(at[0], at[1]));
   const twins = new Set(Object.values(sameAs));
-  const twinAt = new Map<string, Vec2>();
-  for (const { m } of markers.groups) for (const [id, X, Y] of m) if (twins.has(id)) twinAt.set(id, [X, Y]);
+  const twinOf = new Map<string, { game: Vec2; label: string }>();
+  for (const { l, m } of markers.groups)
+    for (const [id, X, Y] of m) if (twins.has(id)) twinOf.set(id, { game: [X, Y], label: l });
 
   const guide = entries.map((entry): Pin => {
     const link = markers.links[entry.id];
     const move = moved[entry.id];
-    const game =
-      move?.game ?? twinAt.get(sameAs[entry.id]) ?? (link ? ([link[0], link[1]] as Vec2) : undefined);
+    const twin = twinOf.get(sameAs[entry.id]);
+    const game = move?.game ?? twin?.game ?? (link ? ([link[0], link[1]] as Vec2) : undefined);
     const [x, y] = settle(game ? projection.toMap(game) : [entry.x, entry.y], !!entry.underwater);
-    const approximate = game ? false : entry.approximate;
-    return { ...entry, x, y, game, approximate, label: entry.label ?? labels[entry.id], place: move?.place ?? entry.place }; // prettier-ignore
+    const approximate = game ? !!move?.approximate : entry.approximate;
+    const label = entry.label ?? labels[entry.id] ?? twin?.label;
+    return { ...entry, x, y, game, approximate, label, place: move?.place ?? entry.place };
   });
   const imported = markers.groups.flatMap(({ c, l, m }) =>
     m.flatMap(([id, X, Y, name, low, code]): Pin[] => {
@@ -170,13 +181,15 @@ export function buildPins(
   );
   // Several without a position share an area, so they spread out around its middle.
   const crowd = new Map<string, number>();
-  const extra = additions.map(({ id, cat, label, name, game, place }): Pin => {
+  const extra = additions.map(({ id, cat, label, name, place, ...given }): Pin => {
+    const move = moved[id];
+    const game = move?.game ?? given.game;
     const middle = places[place ?? ''];
     const n = (crowd.get(place ?? '') ?? 0) + (game ? 0 : 1);
     crowd.set(place ?? '', n);
     const spread: Vec2 = [(middle?.x ?? 0) + Math.cos(n * 2.4) * (4 + n * 1.2), (middle?.y ?? 0) + Math.sin(n * 2.4) * (4 + n * 1.2)]; // prettier-ignore
     const [x, y] = settle(game ? projection.toMap(game) : spread, false);
-    return { id, cat, label, name, x, y, game, approximate: !game, place: place ?? nearestPlace(x, y), description: '', steps: [], sources: [] }; // prettier-ignore
+    return { id, cat, label, name, x, y, game, approximate: move ? !!move.approximate : !game, place: move?.place ?? place ?? nearestPlace(x, y), description: '', steps: [], sources: [] }; // prettier-ignore
   });
   return [...guide, ...imported, ...extra].map((pin) => applyDetails(pin, details.get(pin.id)));
 }

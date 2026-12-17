@@ -37,6 +37,7 @@ export function styleOf(b: RaisedBuilding, scale: number, roll: number): number 
   const { area, height, from, roof, isLarge, isOnTop } = b;
   const metres = area / scale ** 2;
   if (isOnTop) return from > 40 ? STYLE.glass : STYLE.shed;
+  if (b.lift) return metres < 500 ? STYLE.house : STYLE.shop;
   if (roof !== 'flat') return metres < 700 ? STYLE.house : STYLE.shed;
   // Silos and tanks are round, and chimneys are far taller than they are wide. Neither has windows.
   const isTank = metres < 2400 && height < 34 && b.outline.length > 7 && unevenness(b.outline) < 0.07;
@@ -67,9 +68,10 @@ export function raiseBuilding(
   const roll = steadyRandom(Math.round(b.y * 6), Math.round(b.x * 6));
   const style = styleOf(b, scale, roll);
   const metres = b.area / scale ** 2;
-  const [from, top] = [b.from * scale, b.height * scale];
+  const lift = b.lift ?? 0;
+  const [from, top] = [(b.from + lift) * scale, (b.height + lift) * scale];
   // Walls go a little way into the ground, so nothing floats on a slope.
-  const low = b.isOnTop ? from - 0.02 : -0.35;
+  const low = b.isOnTop ? from - 0.02 : lift ? lift * scale - 0.005 : -0.35;
   const ring: readonly Vec2[] = signedArea(b.outline) < 0 ? [...b.outline].reverse() : b.outline;
   const middle: Vec2 = [b.x, b.y];
   const level = b.isLarge || metres > 260 ? DETAIL.large : DETAIL.small;

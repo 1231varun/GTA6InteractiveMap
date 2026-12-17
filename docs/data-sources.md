@@ -10,7 +10,8 @@ This is the spare map, shown only when the [measured land](#the-measured-land) c
 - **Imported markers** (`src/data/markers.json`) come from [GTAVIMap](https://jeanropke.github.io/GTAVIMap/) by jeanropke, whose site allows reuse of the data it collected, subject to the rights of the game's owners. Only names, categories, positions and door codes are used.
 
 - **Details** (`src/data/details.json`) hold what newer guides say about a pin or a kind of pin, in our own words: what it is, the steps, what you need, what you get, and where guides disagree. Every entry points to the pages it's based on and to YouTube tutorials. `details.ts` unpacks it and explains the short names.
-- **Corrections** (`src/data/corrections.ts`) list entries that turned out to be duplicates, wrong or in the wrong place.
+- **Corrections** (`src/data/corrections.ts`) list entries that turned out to be duplicates, wrong or in the wrong place, and give every written entry its real coordinates. On 17 December 2026 all pins were compared with GTAVIMap and, as a second opinion, Open GTA 6 Map (CC BY 4.0). About nine in ten have the same kind of thing within 45 m in both. Most of the rest are random events that only one of them lists. Ten pins are marked as approximate, because neither gives the spot.
+- **The check** (`npm run data:check`) puts every pin on the real land, and fails if one has no coordinates or lies out at sea.
 - **Stations and landmarks** (`src/data/stations.ts`, `landmark-sites.ts`, `airbase.ts`, `runways.ts`) place police stations, towers, the air base and so on. Police stations, hospitals and runways were measured for this project. The rest come from [GTADB](https://map.gtadb.org/) (CC BY 4.0).
 
 A few rules keep this honest:
@@ -61,6 +62,8 @@ It takes about twelve minutes. Add `--buildings` or `--hills` to redo only those
 - **Hills** (`hills.ts`): the source is shaded as if lit from the north-west, so how light the ground is drawn gives its slope. That, the height of each marker and the level of the sea are solved together. Half the markers held back as a test came out within 1.4 m, and within 6 m in the mountains.
 - **Roads** (`strokes.ts`): each road's true centre is found by looking for both edges along the way, then smoothed into a curve. Its edges are drawn from that curve wherever they agree with the source.
 - **Signs** (`signs.ts`): helipads, police stations and hospitals are read from the small signs on their roofs.
+
+Two things the survey got wrong are put right while the map loads, so the files don't have to be built again: roads taken for water (`src/domain/dry-roads.ts`), and jetties and posts taken for land (`greens.ts`). Ships, stilt houses and old bridges look like any other building in the survey, and are told apart by their shape and the water around them (`at-sea.ts`).
 
 Heights are known for a few hundred roofs, where a marker stands on top. Other buildings get an estimate from those around them.
 

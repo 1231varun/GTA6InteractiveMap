@@ -10,11 +10,11 @@ An unofficial field guide and 2D/3D interactive map for exploring Leonida in GTA
   <a href="https://1231varun.github.io/GTA6InteractiveMap/guides/safe-codes/"><img src="public/screenshots/safe-codes-guide.jpg" width="31%" alt="The guide to safe codes, with every safe marked on a map"></a>
 </p>
 
-- 5,381 searchable pins, nearly all with an explanation, directions, rewards, sources and progress tracking
+- More than 5,300 searchable pins, nearly all with an explanation, directions, rewards, sources and progress tracking
 - Its own icon for every kind of place, from barbers to Pay 'n' Spray, and filters for each of them
 - Links to YouTube tutorials, many of them opening at the exact moment a pin is shown
 - The state in its real shape, true to scale, in two styles: **Scenic**, with realistic water, light and traffic, and **Streets**, a clean road map
-- 3D cities, with more than 700 places you can walk into
+- 3D cities, with nearly 700 places you can walk into
 - Your own map images as extra layers
 - Streets, beaches and clubs full of people, and a Vice City night with neon, parties and lit-up streets
 - [Guide pages](https://1231varun.github.io/GTA6InteractiveMap/guides/) for every category, and one for each of the 900 or so best-documented finds

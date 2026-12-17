@@ -1,8 +1,10 @@
 import { KNOWN_ROOFS, LANDMARK_SITES } from '../../data/landmark-sites';
+import { isDeckOnly, liftOf, shipOf, type Hull } from '../../domain/at-sea';
 import type { Vec2 } from '../../domain/geometry';
 import { STATE_SCALE, stateFrame } from '../../domain/state-frame';
 import { estimateHeights } from '../../domain/survey-heights';
-import { footingOf, openBuildings, type Door, type Footing, type SurveyedBuilding } from '../../domain/survey-sites'; // prettier-ignore
+import { footingOf, openBuildings, type Door, type Footing, type RaisedBuilding, type SurveyedBuilding } from '../../domain/survey-sites'; // prettier-ignore
+import { SURFACE } from '../../domain/survey-format';
 import type { Survey, SurveyedLand } from '../../domain/surveyed-land';
 
 /** Decides which buildings stand, how tall they are, and which open up. */
@@ -55,6 +57,32 @@ export function planBuildings(survey: Survey, land: SurveyedLand, doors: readonl
     land.builtAreas,
     STATE_SCALE,
   );
-  const raised = buildings.map((building, i) => ({ ...building, ...extents[i] }));
+  // Volumes that touch belong together: they stand on the same posts, or make up one ship.
+  let lift = 0;
+  let ship: Hull | null = null;
+  let isDeck = false;
+  const raised = buildings.flatMap((building, i): RaisedBuilding[] => {
+    const { isOnTop, isJoined } = building;
+    const extent = extents[i];
+    const isFirst = !isOnTop && !isJoined;
+    if (isFirst) {
+      let end = i + 1;
+      while (end < buildings.length && (buildings[end].isOnTop || buildings[end].isJoined)) end++;
+      const parts = buildings.slice(i, end).filter((b) => !b.isOnTop);
+      ship = building.isLarge ? shipOf(land, parts) : null;
+      lift = ship ? 0 : liftOf(land, building);
+      isDeck = !ship && isDeckOnly(land, parts);
+    }
+    if (ship) return isFirst ? [{ ...building, ...extent, ship }] : [];
+    // Nobody builds a tower on posts. Whatever the neighbours on land look like, these stay low.
+    if (isDeck || (building.reach > 12 * STATE_SCALE && isDeckOnly(land, [building]))) {
+      // A road bridge has its own edge already.
+      const isEdge = land.edgeAt(building.x, building.y, SURFACE.road) > -9;
+      return isOnTop || isEdge ? [] : [{ ...building, ...extent, lift: 3, isDeck: true }];
+    }
+    if (!lift) return [{ ...building, ...extent }];
+    const height = Math.min(extent.height, isOnTop ? 9.5 : 6.8);
+    return [{ ...building, ...extent, height, from: Math.min(extent.from, height - 2), lift }];
+  });
   return { buildings: raised, sites, helipads: pads };
 }

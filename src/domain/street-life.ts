@@ -131,9 +131,16 @@ function inCarParks(land: SurveyedLand, random: () => number) {
 function atPiers(land: SurveyedLand, random: () => number) {
   const moored: Fixture[] = [];
   const spacing = new Spacing(6 * METRE);
+  // Railway bridges share that layer too, and nobody ties a boat to one, or to the wall of a house.
+  const CELL = 1.3;
+  const tracks = new Set<string>();
+  for (const { deck } of land.rails)
+    for (const [x, y] of deck)
+      for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) tracks.add(`${Math.floor(x / CELL) + a},${Math.floor(y / CELL) + b}`); // prettier-ignore
   const isWorth = (x: number, y: number) => land.shoreAt(x, y) < 0 && land.edgeAt(x, y, SURFACE.road) < -20;
   sweep(land, { layer: SURFACE.rail, from: -7, to: -4.5, step: 0.2, isWorth }, (x, y, [ix, iy]) => {
-    if (land.shoreAt(x, y) > -5 * METRE || !spacing.take(x, y)) return;
+    if (land.shoreAt(x, y) > -5 * METRE || land.buildingAt(x, y) < 9 * METRE) return;
+    if (tracks.has(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) || !spacing.take(x, y)) return;
     if (random() < 0.45)
       moored.push({
         x,

@@ -83,7 +83,7 @@ export const PLACES = define({
   riquezas:    { name: 'Riquezas Keys', x: 332, y: 1140, g: [-8058, -5971], tier: 3, info: 'The western end of the Keys.' },
   bobcat:      { name: 'Bobcat Key', x: 226, y: 712, g: [-6383, -1895], tier: 3, u: 6, h: 1.4, info: 'An island off Watson Bay, with Bobcat Bight at its northern tip.' },
   belpoint:    { name: 'Belpoint Island', x: 182, y: 520, g: [-8396, 181], tier: 3, u: 5, h: 1.5, info: 'West of Capri, with a pier on its north side.' },
-  lonely:      { name: 'Castaway islet', x: 236, y: 838, tier: 3, info: 'An unnamed island south of Bobcat Key. The label here is ours.' },
+  lonely:      { name: 'Castaway islet', x: 236, y: 838, label: [-7267, -3909], tier: 3, info: 'An unnamed island south of Bobcat Key. The label here is ours.' },
   sharktooth:  { name: 'Sharktooth Island', x: 780, y: 432, g: [133, 5294], tier: 3, info: 'A small island north of Waning Sands.' },
   hyde:        { name: 'Hyde Island', x: 560, y: -70, g: [-2334, 9025], tier: 3, info: 'Off the north coast, in Lummox County. Boat access.' },
 
@@ -102,12 +102,12 @@ export const PLACES = define({
   // Inland features
   lake:        { name: 'Lake Leonida', x: 552, y: 415, g: [-1986, 4786], tier: 2, water: true, info: 'The big lake in the centre-north, beside Ambrosia.' },
   tallake:     { name: 'Lake Tallaloko', x: 640, y: 172, g: [-1781, 7127], tier: 3, water: true, info: 'North-west of Millport.' },
-  cottonmouth: { name: 'Cottonmouth Lake', x: 440, y: 806, g: [-4008, -3500], tier: 3, water: true, info: 'A swamp lake in Grassrivers.' },
+  cottonmouth: { name: 'Cottonmouth Lake', x: 440, y: 806, label: [-3484, -4784], tier: 3, water: true, info: 'A swamp lake in Grassrivers.' },
   bigpine:     { name: 'Big Pine', x: 318, y: 712, g: [-5201, -1827], tier: 3, info: 'Swamp woods in northern Grassrivers.' },
   manifest:    { name: 'Manifest Canyon', x: 300, y: 222, g: [-5472, 5250], tier: 3, info: 'A canyon inland of Port Gellhorn.' },
   buckskin:    { name: 'Buckskin Swamp', x: 385, y: 577, g: [-3834, 1203], tier: 3, info: 'Wet country in Kelly County.' },
   raceway:     { name: 'Gellhorn Raceway', x: 224, y: 372, g: [-6725, 2209], tier: 3, info: 'The big circuit south of Port Gellhorn.' },
-  prison:      { name: 'Leonida State Prison', x: 318, y: 318, tier: 3, loose: true, info: 'The Kelly County prison and prison farm.' },
-  hamletpen:   { name: 'Hamlet prison', x: 584, y: 832, tier: 3, info: 'A second prison, by Hamlet. Easy to mix up with the state prison near Port Gellhorn.' },
+  prison:      { name: 'Leonida State Prison', x: 318, y: 318, label: [-5056, 1831], tier: 3, loose: true, info: 'The Kelly County prison and prison farm.' },
+  hamletpen:   { name: 'Hamlet prison', x: 584, y: 832, label: [-2834, -2854], tier: 3, info: 'A second prison, by Hamlet. Easy to mix up with the state prison near Port Gellhorn.' },
   wetman:      { name: 'Wetman Bay', x: 470, y: 940, g: [-4505, -4432], tier: 3, info: 'A bay south-west of Hamlet. Kingfishers country.' },
 });

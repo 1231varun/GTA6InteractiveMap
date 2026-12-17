@@ -1,3 +1,4 @@
+import { dryRoads } from '../../domain/dry-roads';
 import { SURFACE_LAYERS, TILE, unpackLayers, type SurveyInfo } from '../../domain/survey-format';
 import { buffersOf } from '../../domain/tiles';
 import { readSurvey } from '../survey/survey-files';
@@ -7,7 +8,8 @@ import { prepareWorld, split, type Halves, type Wishes, type WorldPart } from '.
 
 export type Order =
   | { do: 'prepare'; info: SurveyInfo; files: ArrayBuffer[]; wishes: Wishes }
-  | { do: 'tile'; id: number; file: ArrayBuffer };
+  /** `cell` is how many metres one point of the picture covers. */
+  | { do: 'tile'; id: number; file: ArrayBuffer; cell: number };
 export type Reply =
   | WorldPart
   | { part: 'done'; seconds: number }
@@ -20,7 +22,14 @@ const send = (reply: Reply) => postMessage(reply, { transfer: [...buffersOf(repl
 
 onmessage = async ({ data }: MessageEvent<Order>) => {
   if (data.do === 'tile') {
-    const halves = await inflate(data.file).then((file) => split(unpackLayers(file, SURFACE_LAYERS, TILE), SURFACE_LAYERS), () => null); // prettier-ignore
+    const halves = await inflate(data.file).then(
+      (file) => {
+        const layers = unpackLayers(file, SURFACE_LAYERS, TILE);
+        dryRoads(layers, TILE, data.cell);
+        return split(layers, SURFACE_LAYERS);
+      },
+      () => null,
+    );
     send({ part: 'tile', id: data.id, halves });
     return;
   }

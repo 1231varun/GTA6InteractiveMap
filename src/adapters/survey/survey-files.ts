@@ -1,4 +1,5 @@
 import { COVER_LAYERS, SURFACE_LAYERS, readBuildings, readLines, unpackLayers, type SurveyInfo } from '../../domain/survey-format'; // prettier-ignore
+import { dryRoads } from '../../domain/dry-roads';
 import type { Survey } from '../../domain/surveyed-land';
 
 /** What the whole state needs before anything can be drawn. The rest follows the camera. */
@@ -8,10 +9,12 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Puts the overview together from its unpacked files. */
 export function readSurvey(info: SurveyInfo, files: readonly Uint8Array[]): Survey {
-  const [base, cover, relief, lines, buildings] = files;
+  const [packed, cover, relief, lines, buildings] = files;
+  const base = unpackLayers(packed, SURFACE_LAYERS, info.base.width);
+  dryRoads(base, info.base.width, info.base.cell);
   return {
     info,
-    base: unpackLayers(base, SURFACE_LAYERS, info.base.width),
+    base,
     cover: unpackLayers(cover, COVER_LAYERS, info.cover.width),
     relief: new Uint16Array(relief.buffer),
     lines: readLines(lines, info.corner),

@@ -1,4 +1,5 @@
-import { createRandom, noise } from './geometry';
+import { clamp, createRandom, noise } from './geometry';
+import { GREENEST, PAVED } from './greens';
 import type { SurveyedLand } from './surveyed-land';
 import { COVER } from './survey-format';
 
@@ -36,7 +37,7 @@ export function plantTrees(land: SurveyedLand, most: number, greens?: Uint8Array
       const [cx, cy] = [x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell];
       const grove = noise(cx * 0.05 + 11, cy * 0.05) * 0.7 + noise(cx * 0.17, cy * 0.17 + 4) * 0.3;
       // Town lawns and verges have their own clumps of trees.
-      const lawn = greens ? Math.min(1, greens[j * cover.width + i] / 200) : 0;
+      const lawn = greens ? clamp((greens[j * cover.width + i] - PAVED) / (GREENEST - PAVED), 0, 1) : 0;
       const wanted = forest * 1.5 + park * 0.3 + grass * (grove > 0.56 ? 0.75 : 0.1) + field * 0.03 + urban * (0.1 + lawn * (grove > 0.52 ? 0.62 : 0.12)) + sand * 0.05; // prettier-ignore
       // Little grows on the bare stone of the high ground.
       const stone = forest < 0.4 && land.heightAt(cx, cy) > 7.5 ? 0.35 : 1;

@@ -23,7 +23,10 @@ export const BUILDING_FRAGMENT = /* glsl */ `varying vec3 vP,vNn,vW,vF; ${NOISE}
   void main(){ vec3 n=normalize(vNn), V=normalize(cameraPosition-vP), R=reflect(-V,n); float seed=vW.y, style=vF.z, piece=vF.y, y=vF.x;
     float fine=1.-smoothstep(.022,.085,uPx), tiny=1.-smoothstep(.006,.028,uPx);
     vec3 L=c_amb*(.6+.26*n.y)+c_sun*max(0.,dot(n,uDir))*.68*sunlit(vP,n)+townLight(vP.xz+n.xz*.3,y)*(1.-.6*max(0.,n.y)), tone=pickWall(fract(seed*7.3))*(.9+.14*fract(seed*13.1)), c=tone*L; float glow=0.;
-    if(piece>3.5){ // a landing circle with its letter
+    if(piece>4.5){ // timber decks and posts, and the hulls of ships: rust red below, a painted side, a white line and a worn deck
+      vec3 h; if(style<.5) h=vec3(.56,.43,.31)*(.8+.3*vn(vec2(vP.x+vP.z,vP.y*3.)*9.))*(1.-.16*step(.9,fract((vP.x+vP.z*.2)*9.))*step(.5,n.y)*fine); else { float k=fract(seed*6.1); h=k<.4?vec3(.1,.17,.31):k<.7?vec3(.13,.15,.17):vec3(.1,.27,.24); h=mix(vec3(.5,.15,.11),h,step(.13,y)); h=mix(h,vec3(.93),step(.5,y)*step(y,.54)); if(n.y>.5) h=vec3(.42,.24,.19)*(.85+.25*vn(vP.xz*5.)); }
+      c=h*L; }
+    else if(piece>3.5){ // a landing circle with its letter
       vec2 k=vec2(vW.x,vW.z); float r=length(k); vec3 pad=mix(vec3(.5,.52,.56),vec3(.95,.86,.4),step(.8,r)*step(r,.92));
       float h=box(k,-.34,-.2,-.4,.4)+box(k,.2,.34,-.4,.4)+box(k,-.34,.34,-.07,.07); c=mix(pad,vec3(.97),min(1.,h))*L; }
     else if(piece>2.5){ c=mix(tone,vec3(.86),.5)*L*(y>.1?1.:.9); }

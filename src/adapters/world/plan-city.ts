@@ -4,6 +4,7 @@ import { contains } from '../../domain/survey-heights';
 import type { RaisedBuilding } from '../../domain/survey-sites';
 import type { SurveyedLand } from '../../domain/surveyed-land';
 import { ShapeSheet, type ShapeTile, type Thing } from '../../domain/tiles';
+import { buildDeck, launchShip } from './at-sea-forms';
 import { DETAIL, layPad, raiseBuilding, type RoofDeck } from './building-forms';
 
 export const CITY_TILE = 40;
@@ -35,6 +36,14 @@ export function planCity(
     const sheet = new ShapeSheet((i + 0.5) * CITY_TILE, (j + 0.5) * CITY_TILE, Object.keys(DETAIL).length);
     list.sort((a, b) => b.building.area * b.building.height - a.building.area * a.building.height);
     for (const { building, ground } of list) {
+      if (building.ship) {
+        launchShip(sheet, building.ship, ground, land.scale);
+        continue;
+      }
+      if (building.lift && !building.isOnTop) {
+        buildDeck(sheet, building.outline, building.lift, building.isDeck ? 0 : 2.4, ground, land.scale);
+        if (building.isDeck) continue;
+      }
       const deck = raiseBuilding(sheet, building, ground, land.scale);
       if (!deck) continue;
       const pad = building.hasHelipad && helipads.find((h) => contains(building.outline, h[0], h[1]));
