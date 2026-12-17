@@ -3379,7 +3379,18 @@
 ["DRyqUKwkfrY","GTA 6: DONNIE'S SECRET $12,800 STASH! (SBW Hangar Location & Chapter 3 Money Trick)","Jacob Fox"],
 ["SIOPS1OMkEE","GTA 6 Donnie's Secret Stash Location (Exact Spot)","GTA6TOOLS"],
 ["pEfTaNm32vY","GTA 6 - Inside Chuck's Tackle & Shot | All Weapons & Tour (No Commentary)","Palm Pigeon"],
-["kKVMNpIlhkc","Inside GTA VI's Gun Shop — Chuck's Tackle & Shot 🔫","Micro Film ORG"]
+["kKVMNpIlhkc","Inside GTA VI's Gun Shop — Chuck's Tackle & Shot 🔫","Micro Film ORG"],
+["kD6dN0OAJVs","GTA 6 – ALL DRINKS at BONDS BISTRO! 🥤🔥 PS5 Pro","Dragonsubmann"],
+["Vi8NQJbuKTU","GTA 6 - Exploring the Biggest Mountain (and How to Find It) - 4x4 Off-Roading Mount Kalaga","Gtchy1230"],
+["vl7cqwjNaCw","8 Hours at Vice City Central Station - 4K Cinematic | GTA VI Slow TV | Sleep, Study, Chill","GTA 6 Slow TV"],
+["MxnL4Q-6HdA","GTA 6 Train Ride – How Far Can You Ride Across Leonida? (4K Gameplay)","Hobby Cantina "],
+["qiMgCO4692k","GTA 6 | This mural moves 🚆 How to get the Crosstown train photo","Odd Spawn Plays"],
+["3AvPVDCgwqI","GTA 6 Spiky Bun & Framing Location — How to Enter Annabelle Hotel Roof (Lucia Magazine Style)","Postmode"],
+["DFa7SqcuPw8","GTA 6 Has a Vineyard: Paradise Wines","GamePlaneSports"],
+["0HUIkf-ABZM","How To Find King Gator Adventure Golf In GTA 6 - Full Guide","BOZ"],
+["4Ky3uqZjdt4","King Gator Adventure Golf - Playing Mini Golf in GTA 6","Schrawgs"],
+["6fK0qzeDTX8","Secret Emilio's Bike Location in GTA 6 (Rockridge)","Mature Minded Gamers"],
+["CcUZ3mRaCVE","GTA 6 Hid Emilio’s Lectro Behind These Red Shutters (Super bike)","GTAUK Plug"]
 ],
 "kinds":{
 "Named gun":{"w":"A one-off version of a normal gun with its own paint, stats and fixed parts. There are 130 to find, and a yellow gun icon marks them.","h":["Open a pin and check how you get that gun: free pickup, gang hideout, shop, mission or random event.","For a free one, go to the spot and look for the yellow gun icon. Focus helps in dark or cluttered rooms.","For a hideout gun, clear the gang first, then open the gun case.","Pick it up as Jason or Lucia. Both can use it from then on.","Lost it? Take it back out of a weapon locker, at a gun shop, in a garage or in your own car's trunk."],"n":"Some guns wait for a story chapter, a mission or a tool. Each pin says which.","r":"The gun for good. It also unlocks the standard version in your Collections list, which helps the 50-of-66 weapons goal.","t":["Named guns can't be changed at a gun shop. Buy the standard version if you want to fit your own parts.","They aren't needed for 100%, but a few can be missed for good, like Donnie's H&L .38 and the Furry DW-9.","The Ultimate Edition adds the Duval Signature ES9, the Caminos Signature K17 and the Eris Fresh DSG."],"src":[0,4,3],"v":[95,1063,0]},
@@ -4207,7 +4218,7 @@
 "i2207167":{"d":"A house safe on Prairie Court in Port Gellhorn.","s":["Look around the house for the code, or use a sticky bomb."],"src":[356]},
 "i7670ed0":{"d":"A garage safe in Ocean Beach.","s":["Move the pallets to get into the garage.","Look around for the code, or use a sticky bomb."],"src":[357]},
 "i84ba3f8":{"d":"A safe in the Vice City Narcos office at the Downtown arena. One player found about $2,000.","s":["Use the loading bay as your way in.","Go up to the team office."],"src":[358]},
-"i59d4da2":{"d":"A safe upstairs in the coast guard building.","s":["The code hangs on the wall downstairs, where you wipe the video.","Go up and open the safe.","Crates in the building hold drugs and a grenade launcher."],"src":[359]},
+"i59d4da2":{"d":"A safe upstairs in the coast guard building.","s":["The code hangs on the wall downstairs, where you wipe the video.","Go up and open the safe.","Crates in the building hold drugs and a grenade launcher."],"src":[359],"v":[1669]},
 "i0333bbc":{"d":"Four keypad safes sit in this Rockridge apartment block, on different floors.","s":["Search each flat for a note or a computer with the code.","A sticky bomb opens them too."],"src":[360]},
 "ide3b57d":{"d":"One of four keypad safes in this Rockridge apartment block.","s":["Search the flat for a note with the code, or use a sticky bomb."],"src":[360]},
 "iac9cd13":{"d":"A small safe in the trailer with the Deadringer and Money Bag pistols. It holds cash and a card.","s":["Step past the bodies.","Force the safe, then take both pistols."],"src":[361,0]},
@@ -5937,7 +5948,7 @@
 "ia391ac4":{"d":"On a tree at the south-east end of the Pelican Valley marsh. One of the nine you can pick from.","s":["Boat or wade to the tree and switch on Focus.","Look for the carved wooden figure tied to the trunk.","Inspect it. Any three of the nine finish Kirk's job."],"n":"Kirk's second job. Finish Search for the Skunk Ape, then wait for his text.","src":[942,951,932],"v":[73,440,441]},
 "ic0d9c67":{"d":"A Have You Seen Skunk Ape flyer in Skeeter's bar, Hamlet. Reading it starts Kirk's three-part Bigfoot hunt.","s":["Read the flyer, then call Kirk on 461-555-0139.","Meet him in the swamp at night. Follow his drone, check the feeding site and claw marks, then run from the boar. Pays $1,000.","Wait for his text, then inspect any three tree effigies in Pelican Valley.","Wait again, then join his night helicopter hunt by Cottonmouth Lake. You keep the Mister Mangrove Laird 350.","After the visions, choose: shoot Mr. Mangrove for $10,000, shoot Kirk, or shoot nobody for no cash."],"n":"Night for the first and third jobs. The last one needs Chapter 2 and the same character as before.","st":1,"src":[952,942,953,938,954],"v":[442,74,441]},
 "ica1a090":{"d":"A wooden figure by a dead tree in the swamp, among the reeds. The Skunk Ape trail is said to end here.","src":[955]},
-"i4aee83b":{"d":"A swamp cabin with two dead hunters. A phone on the floor plays a video of the Skunk Ape attacking them.","s":["Go inside and pick up the phone.","Play the video."],"src":[956]},
+"i4aee83b":{"d":"A swamp cabin with two dead hunters. A phone on the floor plays a video of the Skunk Ape attacking them.","s":["Go inside and pick up the phone.","Play the video."],"src":[956],"v":[97,96]},
 "i66f0de9":{"d":"The start of the portal puzzle, in the control room at the top of the Badger R&D radio tower.","s":["Climb to the top and pull the power switch.","Press the button by the TV. It shows the Malibu Club when it works.","Visit the 12 LPL substations in order and use one switch at each: D, D, dot, A, dot, A, A, A, dot, W, D, W.","Wait for the text U-235 REACTOR2 19-06.","Go to Reactor 2 at the Turtle Head power station between 7 PM and 6 AM."],"n":"Play as Jason. Don't fast travel, switch character or let anyone drive for you until all 12 are done.","code":"D, D, dot, A, dot, A, A, A, dot, W, D, W","c":"One guide says the tower does nothing before Chapter 3. The others don't give a chapter.","src":[957,958,959],"v":[420,418,419]},
 "i8f65627":{"d":"Stop 1 of 12 in the Vice City portal puzzle. Building L, through the white double doors left of the front gate, under the big Downtown interchange.","s":["Check the wall letters read L.","Press the button marked D inside.","Leave every other switch alone, then drive yourself to stop 2."],"n":"The Badger R&D tower switched on first. Play as Jason. Don't fast travel, switch character or let anyone drive for you until all 12 are done.","code":"D","src":[957,958,959],"v":[421,423,422]},
 "ia341c0f":{"d":"Stop 2 of 12 in the Vice City portal puzzle. Building iF, by the Ron gas station on the west side of Balsero. Go in on the north side.","s":["Check the wall letters read iF.","Press the button marked D inside.","Leave every other switch alone, then drive yourself to stop 3."],"n":"The Badger R&D tower switched on first. Play as Jason. Don't fast travel, switch character or let anyone drive for you until all 12 are done.","code":"D","src":[957,958,959],"v":[421,423,422]},
@@ -7208,7 +7219,7 @@
 "n44ffca0":{"d":"A swamp animal park on Sweetbay Road with alligators, snakes and airboat rides.","src":[1650,1221],"v":[1570]},
 "nff3ef92":{"d":"An old sea life park on the causeway, with about a dozen buildings. Several can be entered.","src":[1221,1651],"v":[1571,1572,1573]},
 "ndbfa852":{"d":"The city hall on Marina Vista Circle by the marina. Only a small east office and the store room at the back are open.","src":[1652,1231]},
-"nf2575dd":{"d":"Three summits stand in a row from west to east: Stone Hills (299.7 m), Mount Kalaga (403.2 m) and the much lower Switchback Point. Rivers and lakes fill the gaps between them.","c":"GTADB uses working names for some hills: Domed Hills for Stone Hills, Mount Leonida near Switchback Point and Mount Redhill near the Kalaga Outcrop.","src":[1320,1321,1653,1270,1654]},
+"nf2575dd":{"d":"Three summits stand in a row from west to east: Stone Hills (299.7 m), Mount Kalaga (403.2 m) and the much lower Switchback Point. Rivers and lakes fill the gaps between them.","c":"GTADB uses working names for some hills: Domed Hills for Stone Hills, Mount Leonida near Switchback Point and Mount Redhill near the Kalaga Outcrop.","src":[1320,1321,1653,1270,1654],"v":[1719,90,91]},
 "n2659280":{"d":"The second highest mountain in Leonida, at 299.7 m, on the west side of the park.","src":[1653,1654],"v":[77]},
 "n394f734":{"d":"An abandoned phosphate plant north of the park, used as an off-road track.","src":[1655,1221]},
 "icad8bec":{"v":[1300]},
@@ -7524,6 +7535,15 @@
 "i4ce6f23":{"v":[1690,1691,1692]},
 "ic32790a":{"v":[1693]},
 "c-airbase":{"v":[1553,1552]},
-"c-impound":{"v":[1694,1695]}
+"c-impound":{"v":[1694,1695]},
+"i181cc21":{"v":[1718]},
+"i05da8da":{"v":[1720]},
+"idfa707e":{"v":[1721]},
+"ic7724ff":{"v":[1721]},
+"i768ccb0":{"v":[1722]},
+"i4316e01":{"v":[1723]},
+"i9ab83ae":{"v":[1724]},
+"i93d9c22":{"v":[1725,1726,763]},
+"i02ffda2":{"v":[1727,1728]}
 }
 }
