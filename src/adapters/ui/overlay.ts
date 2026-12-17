@@ -1,5 +1,7 @@
+import { CATEGORIES } from '../../data/catalogue';
+import { iconOf } from '../../data/kinds';
 import { PLACES } from '../../data/places';
-import { stack } from '../../domain/clustering';
+import { byKind, stack } from '../../domain/clustering';
 import type { Vec2 } from '../../domain/geometry';
 import type { Pin } from '../../domain/pins';
 import type { Place } from '../../domain/places';
@@ -24,8 +26,12 @@ interface Label {
 
 const REGROUP_PAUSE = 220;
 const RELAYOUT_PAUSE = 260;
-/** Names listed when pointing at several pins at once. */
-const TIP_NAMES = 4;
+/** Names listed when pointing at several pins at once, or kinds when there are more. */
+const TIP_LINES = 4;
+/** The pin that stands for a group: your own if there is one, or else one of its most common kind. */
+const faceOf = (pins: Pin[]): Pin =>
+  pins.find((p) => p.cat === 'mine') ??
+  byKind(byKind(pins, (p) => p.cat)[0][1], (p) => iconOf(p).icon)[0][1][0];
 const overlaps = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 const moveTo = (element: HTMLElement, x: number, y: number) =>
   (element.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`);
@@ -102,7 +108,7 @@ export class Overlay {
     shown.sort((a, b) => rank(a) - rank(b));
     const onScreen = this.groundToScreen();
     const toMark = (x: number, y: number, items: Pin[], isSelected = false): PinMark => ({
-      x, y, items, isSelected, height: renderer.heightAt(x, y), isFound: items.every((p) => guide.isFound(p)),
+      x, y, items, face: faceOf(items), isSelected, height: renderer.heightAt(x, y), isFound: items.every((p) => guide.isFound(p)),
       left: 0, top: 0, isVisible: false, radius: 0,
     }); // prettier-ignore
     const marks = stack(shown, (p) => onScreen(guide.positionOf(p)), pinSpacing(renderer.pixel, layout.isPhone))
@@ -166,9 +172,13 @@ export class Overlay {
   }
   private describe({ items }: PinMark) {
     if (items.length === 1) return esc(titleOf(this.ui, items[0]));
-    const names = items.slice(0, TIP_NAMES).map((p) => `<br>${esc(titleOf(this.ui, p))}`);
-    const rest = items.length - names.length;
-    return `<strong>${items.length} pins here</strong>${names.join('')}${rest ? `<br>and ${rest} more` : ''}`;
+    const title = `<strong>${items.length} pins here</strong>`;
+    if (items.length <= TIP_LINES)
+      return title + items.map((p) => `<br>${esc(titleOf(this.ui, p))}`).join('');
+    const kinds = byKind(items, (p) => p.cat);
+    const lines = kinds.slice(0, TIP_LINES).map(([cat, { length }]) => `<br>${length} × ${esc(length > 1 ? CATEGORIES[cat].name : CATEGORIES[cat].one)}`); // prettier-ignore
+    const rest = items.length - kinds.slice(0, TIP_LINES).reduce((sum, [, { length }]) => sum + length, 0);
+    return `${title}${lines.join('')}${rest ? `<br>and ${rest} more` : ''}`;
   }
   /** Opens the pin at a point on screen. Returns false if there isn't one. */
   openAt(x: number, y: number, isTouch: boolean) {

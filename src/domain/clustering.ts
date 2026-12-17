@@ -39,3 +39,15 @@ export function stack<T>(items: readonly T[], position: (item: T) => Vec2, radiu
   }
   return stacks;
 }
+
+/** Sorts items into kinds, the largest first. Of two the same size, the one that came first stays first. */
+export function byKind<T, K>(items: readonly T[], kindOf: (item: T) => K): [kind: K, items: T[]][] {
+  const kinds = new Map<K, T[]>();
+  for (const item of items) {
+    const kind = kindOf(item);
+    const same = kinds.get(kind);
+    if (same) same.push(item);
+    else kinds.set(kind, [item]);
+  }
+  return [...kinds].sort((a, b) => b[1].length - a[1].length);
+}

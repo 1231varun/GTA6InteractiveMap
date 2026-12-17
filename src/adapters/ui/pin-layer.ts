@@ -10,6 +10,8 @@ export interface PinMark {
   readonly y: number;
   readonly height: number;
   readonly items: Pin[];
+  /** The one whose icon stands for all of them. */
+  readonly face: Pin;
   readonly isSelected: boolean;
   readonly isFound: boolean;
   /** Where its tip is on screen, after the latest draw. */
@@ -100,10 +102,14 @@ export class PinLayer {
     }
     for (const mark of onTop) this.stamp(mark, mark.isSelected ? 'selected' : 'hover', scale);
   }
-  private stamp({ items, left, top, isFound, radius }: PinMark, state: PinLook['state'], scale: number) {
+  private stamp(
+    { items, face, left, top, isFound, radius }: PinMark,
+    state: PinLook['state'],
+    scale: number,
+  ) {
     const { image, tipX, tipY } = this.sprites.get({
-      category: items[0].cat,
-      icon: iconOf(items[0]),
+      category: face.cat,
+      icon: iconOf(face),
       radius,
       found: isFound,
       count: items.length,
