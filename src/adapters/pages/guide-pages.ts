@@ -6,9 +6,11 @@ import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
 import { offsetBetween, roughDistance } from '../../domain/compass';
 import type { Vec2 } from '../../domain/geometry';
+import { closingNote, whenOf } from '../../domain/chapters';
 import { IMPORT_SOURCE, hasDirections, type Pin } from '../../domain/pins';
 import type { Place, Places, Region } from '../../domain/places';
 import { esc } from '../ui/dom';
+import { CHAPTER_PAGE, chapterPage } from './chapter-page';
 import { entryPages, entryPaths } from './entry-pages';
 import { drawMap } from './page-map';
 import { UP, MARKER, colorOf, count, groupColor, mapLink, pageButton, pinButton, pinDetails, shorten, sourceList, stepList, tipList, videoList } from './page-parts'; // prettier-ignore
@@ -63,12 +65,13 @@ export function buildGuidePages(
     // At sea a place name is no help, so say how far out it is.
     const place = places[pin.place];
     const where = pin.underwater && pin.game && place?.g ? whereabouts(pin.game, place) : placeName(pin);
-    const facts = [where, pin.chapter && `from Chapter ${pin.chapter}`].filter(Boolean).join(', ');
+    const facts = [where, pin.closes ? whenOf(pin) : (pin.chapter ?? 0) > 1 && `from Chapter ${pin.chapter}`].filter(Boolean).join(', '); // prettier-ignore
 
     const table = partsTable(pin);
     return `<article id="${esc(pin.id)}"${table ? ' class="full"' : ''}><div class="head"><div><h3>${nameOf(pin)}</h3><p class="soft">${esc(facts)}</p></div>${pinButton(pin)}</div>
 ${pin.description ? `<p>${esc(pin.description)}</p>` : ''}
 ${stepList(pin.steps)}
+${pin.closes ? `<p class="box"><strong>${esc(whenOf(pin))}.</strong> ${esc(closingNote(pin))}</p>` : ''}
 ${pinDetails(pin)}
 ${table}${videoList(pin.videos)}
 <p class="links">Sources: ${sourceList(pin.sources)}</p></article>`;
@@ -267,7 +270,7 @@ ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filt
       intro: `<p>Directions, codes and warnings for the things worth finding in Leonida. Every entry links to its spot on the map, where you can filter, search and keep track of what you've found.</p>
 <p><a class="to-map main" href="../">${MARKER}Open the interactive map</a></p>`,
       aside: drawMap('../', [], [], 'Map of Leonida', '#ff5c9d'),
-      body: `<h2>By what you're looking for</h2>${topicLinks()}<h2>By area</h2>${regionLinks('')}`,
+      body: `<h2>By chapter</h2><ul class="grid"><li><a href="${CHAPTER_PAGE.replace('guides/', '')}"><strong>Before each chapter ends</strong><span>What closes with each chapter, and what can wait</span></a></li></ul><h2>By what you're looking for</h2>${topicLinks()}<h2>By area</h2>${regionLinks('')}`,
     }),
   };
   const notFound: SiteFile = {
@@ -306,7 +309,7 @@ ${licences.length ? `<h2>Licences in full</h2>${licences.map(({ name, text }) =>
     }),
   };
 
-  const pages = [index, ...GUIDE_TOPICS.map(topicPage), ...REGIONS.map(regionPage), credits];
+  const pages = [index, chapterPage(pins, places, GUIDES, nameOf), ...GUIDE_TOPICS.map(topicPage), ...REGIONS.map(regionPage), credits]; // prettier-ignore
   const entries = entryPages(pins, places, paths);
   const addresses = ['', ...[...pages, ...entries].map((p) => p.path.replace('index.html', ''))];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>

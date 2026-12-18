@@ -15,6 +15,8 @@ export interface Actions {
   openAlignment(): void;
   openBackup(): void;
   closeCard(): void;
+  /** Moves the map so everything that's showing fits. */
+  fitShown(): void;
   setMode(mode: ViewMode, keepView?: boolean): void;
   setTime(time: TimeOfDay): void;
   setInside(on: boolean): void;

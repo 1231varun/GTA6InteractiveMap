@@ -1,3 +1,4 @@
+import type { Closing, Timed } from './chapters';
 import type { Vec2 } from './geometry';
 import type { Land } from './landform';
 import type { Places } from './places';
@@ -49,6 +50,8 @@ export interface Pin {
   clash?: string;
   /** Chapter it becomes available. */
   chapter?: number;
+  /** When it stops being possible, if it does. */
+  closes?: Closing;
   underwater?: boolean;
   approximate?: boolean;
   story?: boolean;
@@ -83,7 +86,7 @@ export interface MarkerNote {
 
 /** What newer guides say about a pin. Anything given here takes the place of what the pin had. */
 export type Details = Partial<
-  Pick<Pin, 'name' | 'description' | 'steps' | 'need' | 'code' | 'reward' | 'tips' | 'clash' | 'videos' | 'extras' | 'story'> // prettier-ignore
+  Pick<Pin, 'name' | 'description' | 'steps' | 'need' | 'code' | 'reward' | 'tips' | 'clash' | 'videos' | 'extras' | 'story' | 'chapter' | 'closes'> // prettier-ignore
 > & { sources: string[] };
 /** A pin of its own that no marker covers. Without a position it sits roughly in its area. */
 export interface Addition {
@@ -113,6 +116,8 @@ export interface GuideBook {
   /** Written entries and the marker that shows the same thing. */
   sameAs?: Readonly<Record<string, string>>;
   moved?: Readonly<Record<string, Move>>;
+  /** When pins open and close, where guides say. */
+  timing?: ReadonlyMap<string, Timed>;
 }
 
 type MarkerRow = [id: string, x: number, y: number, name: string | 0, low?: number, code?: string];
@@ -138,7 +143,7 @@ export function buildPins(
   places: Places,
   landform: Pick<Land, 'ashore'>,
   projection: Projection,
-  { notes = {}, details = new Map(), additions = [], labels = {}, sameAs = {}, moved = {} }: GuideBook = {},
+  { notes = {}, details = new Map(), additions = [], labels = {}, sameAs = {}, moved = {}, timing = new Map() }: GuideBook = {}, // prettier-ignore
 ): Pin[] {
   const towns = Object.entries(places).filter(([, p]) => p.tier > 1 && !p.water);
   const nearestPlace = (x: number, y: number) => {
@@ -191,5 +196,9 @@ export function buildPins(
     const [x, y] = settle(game ? projection.toMap(game) : spread, false);
     return { id, cat, label, name, x, y, game, approximate: move ? !!move.approximate : !game, place: move?.place ?? place ?? nearestPlace(x, y), description: '', steps: [], sources: [] }; // prettier-ignore
   });
-  return [...guide, ...imported, ...extra].map((pin) => applyDetails(pin, details.get(pin.id)));
+  return [...guide, ...imported, ...extra].map((pin) => {
+    const { chapter, closes } = timing.get(pin.id) ?? {};
+    const known = applyDetails(pin, details.get(pin.id));
+    return { ...known, chapter: chapter ?? known.chapter, closes: closes ?? known.closes };
+  });
 }

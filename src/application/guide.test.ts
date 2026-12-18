@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { scaledFrame } from '../domain/frames';
+import type { Task } from '../domain/chapters';
 import type { Category, Pin } from '../domain/pins';
 import { emptyProgress, type Progress } from '../domain/progress';
 import { Guide } from './guide';
-import type { ProgressSync, StateRepository } from './ports';
+import type { ProgressSync, Settings, StateRepository } from './ports';
 
 const pin = (id: string, more: Partial<Pin> = {}): Pin => ({
   id, cat: 'gun', name: id, x: 10, y: 20, place: 'town', description: '', steps: [], sources: [], ...more,
@@ -14,9 +15,9 @@ let pushed: Progress[];
 let receive: (remote: Progress) => Progress | null;
 let now: number;
 
-function create(pins: Pin[]) {
+function create(pins: Pin[], settings: Partial<Settings> = {}, tasks: Task[] = []) {
   const repository: StateRepository = {
-    load: () => ({ settings: {}, progress: saved }),
+    load: () => ({ settings, progress: saved }),
     save: (_, p) => void (saved = structuredClone(p)),
   };
   const sync: ProgressSync = {
@@ -25,6 +26,7 @@ function create(pins: Pin[]) {
     push: (p) => void pushed.push(structuredClone(p)),
   };
   return new Guide({
+    tasks,
     pins,
     places: { town: { name: 'Town', x: 0, y: 0, tier: 2, info: '' } },
     regions: [{ name: 'North', places: new Set(['town']) }],
@@ -54,11 +56,62 @@ describe('guide', () => {
 
   it('hides found pins, later chapters and switched-off categories', () => {
     const guide = create([pin('a'), pin('b', { chapter: 3 }), pin('c', { cat: 'card' })]);
-    guide.set({ chapter: 1, off: { card: true } });
+    guide.set({ chapterNow: 1, off: { card: true } });
     expect(guide.pins.filter((p) => guide.isShown(p)).map((p) => p.id)).toEqual(['a']);
     guide.set({ hideFound: true });
     guide.toggleFound(guide.find('a')!);
     expect(guide.pins.some((p) => guide.isShown(p))).toBe(false);
+  });
+
+  it('hides what the chapter has closed, and can show one chapter by itself', () => {
+    const guide = create([
+      pin('gone', { chapter: 1, closes: { chapter: 1 } }),
+      pin('hurry', { closes: { chapter: 2 } }),
+      pin('later', { chapter: 3 }),
+      pin('any'),
+    ]);
+    const shown = () => guide.pins.filter((p) => guide.isShown(p)).map((p) => p.id).join(); // prettier-ignore
+    expect(shown()).toBe('gone,hurry,later,any');
+    guide.set({ chapterNow: 2 });
+    expect(shown()).toBe('hurry,any');
+    expect(guide.timing(guide.find('hurry')!)).toBe('closing');
+    guide.showWhere('Chapter 1', (p) => p.closes?.chapter === 1, true);
+    expect(shown()).toBe('gone');
+  });
+
+  it('keeps a place on the map while something there has to be done in time', () => {
+    const necklace = { id: 'todo-necklace', name: 'Necklace', what: '', steps: [], sources: [], at: 'shop', chapter: 1, closes: { chapter: 1 } }; // prettier-ignore
+    const guide = create([pin('shop', { chapter: 3 }), pin('bank', { chapter: 3 })], {}, [necklace]);
+    const shown = () => guide.pins.filter((p) => guide.isShown(p)).map((p) => p.id).join(); // prettier-ignore
+    guide.set({ chapterNow: 1 });
+    expect(shown()).toBe('shop');
+    expect(guide.isTimed(guide.find('shop')!)).toBe(true);
+    guide.toggleDone('todo-necklace');
+    expect(guide.isTimed(guide.find('shop')!)).toBe(false);
+    guide.set({ chapterNow: 2 });
+    expect(shown()).toBe('');
+  });
+
+  it('stops hiding story spoilers from chapters the player has reached', () => {
+    const guide = create([pin('home', { story: true, chapter: 2 }), pin('twist', { story: true })]);
+    const masked = () => guide.pins.filter((p) => guide.isMasked(p)).map((p) => p.id).join(); // prettier-ignore
+    expect(masked()).toBe('home,twist');
+    guide.set({ chapterNow: 1 });
+    expect(masked()).toBe('home,twist');
+    guide.set({ chapterNow: 2 });
+    expect(masked()).toBe('twist');
+    guide.set({ chapterNow: 6 });
+    expect(masked()).toBe('');
+  });
+
+  it('ticks off tasks that have no pin, and keeps a chapter set in an older version', () => {
+    const guide = create([pin('a')]);
+    guide.toggleDone('todo-cash');
+    expect(guide.isDone('todo-cash')).toBe(true);
+    expect(guide.foundCount).toBe(0);
+    expect(saved.found).toEqual({ 'todo-cash': 1 });
+    expect(create([pin('a')], { chapter: 3 } as never).settings.chapterNow).toBe(3);
+    expect(create([pin('a')], { chapter: 5 } as never).settings.chapterNow).toBe(0);
   });
 
   it('shows one topic by itself without touching your filters', () => {

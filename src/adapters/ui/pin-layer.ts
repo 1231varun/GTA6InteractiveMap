@@ -14,6 +14,8 @@ export interface PinMark {
   readonly face: Pin;
   readonly isSelected: boolean;
   readonly isFound: boolean;
+  /** Something here closes with a chapter. */
+  readonly isTimed: boolean;
   /** Where its tip is on screen, after the latest draw. */
   left: number;
   top: number;
@@ -103,7 +105,7 @@ export class PinLayer {
     for (const mark of onTop) this.stamp(mark, mark.isSelected ? 'selected' : 'hover', scale);
   }
   private stamp(
-    { items, face, left, top, isFound, radius }: PinMark,
+    { items, face, left, top, isFound, isTimed, radius }: PinMark,
     state: PinLook['state'],
     scale: number,
   ) {
@@ -112,6 +114,7 @@ export class PinLayer {
       icon: iconOf(face),
       radius,
       found: isFound,
+      timed: isTimed,
       count: items.length,
       state,
     });

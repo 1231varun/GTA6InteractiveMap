@@ -1,4 +1,5 @@
 import { CATEGORIES } from '../../data/catalogue';
+import { whenOf } from '../../domain/chapters';
 import type { Pin } from '../../domain/pins';
 import type { Ui } from './context';
 import { esc, onClick } from './dom';
@@ -12,7 +13,12 @@ export const titleOf = ({ guide }: Ui, pin: Pin) =>
 
 export function pinRow(ui: Ui, pin: Pin, showPlace = true) {
   const found = ui.guide.isFound(pin);
-  const detail = [kindOf(pin), showPlace && ui.guide.placeName(pin), showPlace && found && 'found']
+  const detail = [
+    kindOf(pin),
+    showPlace && ui.guide.placeName(pin),
+    pin.closes && whenOf(pin),
+    showPlace && found && 'found',
+  ]
     .filter(Boolean)
     .join(', ');
   return `<button class="item${found ? ' found' : ''}" data-go="${esc(pin.id)}">${pinBadge(pin)}<span>${esc(titleOf(ui, pin))}<small>${esc(detail)}</small></span></button>`;

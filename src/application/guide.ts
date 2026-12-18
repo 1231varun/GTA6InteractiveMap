@@ -1,4 +1,5 @@
 import { fitsFrame } from './positions';
+import { AFTER_STORY, timingOf, type Task, type Timed, type Timing } from '../domain/chapters';
 import type { Vec2 } from '../domain/geometry';
 import type { MapFrame } from '../domain/frames';
 import { kindKey, type Category, type Pin } from '../domain/pins';
@@ -17,7 +18,6 @@ import { search, type Searchable } from '../domain/search';
 import { Emitter } from './emitter';
 import type { Clock, ProgressSync, Settings, StateRepository } from './ports';
 
-export const EVERY_CHAPTER = 5;
 /** Busy everyday categories that start switched off, so the first view isn't buried. */
 const QUIET: Category[] = ['event', 'flight', 'store', 'food', 'shop', 'garage', 'cash'];
 
@@ -28,7 +28,7 @@ export const defaultSettings = (): Settings => ({
   hideFound: false,
   story: false,
   labels: true,
-  chapter: EVERY_CHAPTER,
+  chapterNow: 0,
   time: 'dusk',
   mode: '2d',
   style: 'scenic',
@@ -40,6 +40,8 @@ export const defaultSettings = (): Settings => ({
 
 export interface GuideDependencies {
   pins: Pin[];
+  /** Things to do before a chapter ends that have no place of their own on the map. */
+  tasks?: Task[];
   places: Places;
   regions: Region[];
   categoryNames: Record<Category, string>;
@@ -57,17 +59,24 @@ export class Guide {
   readonly settings: Settings;
   private progress: Progress;
   private readonly byId: Map<string, Pin>;
+  private readonly tasksByPin = new Map<string, Task[]>();
   private own: Pin[] = [];
   private frame: MapFrame | null;
   private positions = new Map<string, Vec2>();
-  private only: { name: string; categories: readonly Category[] } | null = null;
+  private only: { name: string; test: (pin: Pin) => boolean; whenever?: boolean } | null = null;
 
   constructor(private readonly deps: GuideDependencies) {
     this.frame = deps.drawnFrame ?? null;
     const { settings, progress } = deps.repository.load();
     this.settings = { ...defaultSettings(), ...settings };
+    // Older copies kept the chapter under another name, where 5 meant everything.
+    const old = (settings as { chapter?: number }).chapter;
+    if (settings.chapterNow === undefined && old && old < 5) this.settings.chapterNow = old;
+    delete (this.settings as { chapter?: number }).chapter;
     this.progress = progress;
     this.byId = new Map(deps.pins.map((p) => [p.id, p]));
+    for (const task of deps.tasks ?? [])
+      if (task.at) this.tasksByPin.set(task.at, [...(this.tasksByPin.get(task.at) ?? []), task]);
     this.refreshOwn();
   }
 
@@ -103,8 +112,11 @@ export class Guide {
   isFound(pin: Pin) {
     return !!this.progress.found[pin.id];
   }
+  /** Hidden as a story spoiler. Nothing from a chapter the player says they've reached is one. */
   isMasked(pin: Pin) {
-    return !!pin.story && !this.settings.story;
+    const { story, chapterNow } = this.settings;
+    const reached = chapterNow >= AFTER_STORY || (!!pin.chapter && pin.chapter <= chapterNow);
+    return !!pin.story && !story && !reached;
   }
   isMoved(pin: Pin) {
     return pin.id in this.progress.moved;
@@ -118,14 +130,43 @@ export class Guide {
   regionOf(pin: Pin) {
     return this.deps.regions.find((r) => r.places.has(pin.place))?.name ?? 'My pins';
   }
-  isAhead(pin: Pin) {
-    return (pin.chapter ?? 0) > this.settings.chapter;
+  get tasks(): readonly Task[] {
+    return this.deps.tasks ?? [];
+  }
+  /** Ticked off, for a pin or a task. */
+  isDone(id: string) {
+    return !!this.progress.found[id];
+  }
+  /** How a pin or a task stands in the chapter the player is in. */
+  timing(thing: Timed): Timing {
+    return timingOf(thing, this.settings.chapterNow);
+  }
+  /** Tasks that are done at this pin. */
+  tasksAt(pin: Pin): readonly Task[] {
+    return this.tasksByPin.get(pin.id) ?? [];
+  }
+  /** Has something that closes with a chapter, still open and not yet done. Worth a mark on the map. */
+  isTimed(pin: Pin) {
+    const open = (thing: Timed, id: string) =>
+      !!thing.closes && this.timing(thing) !== 'gone' && !this.isDone(id);
+    return open(pin, pin.id) || this.tasksAt(pin).some((t) => open(t, t.id));
+  }
+  /** Belongs to what has to be done before the given chapter ends. */
+  closesIn(pin: Pin, chapter: number) {
+    return pin.closes?.chapter === chapter || this.tasksAt(pin).some((t) => t.closes.chapter === chapter);
+  }
+  /** Not open yet or already gone, so there's nothing to do about it now. */
+  isOutOfReach(pin: Pin) {
+    const timing = this.timing(pin);
+    if (timing !== 'ahead' && timing !== 'gone') return false;
+    // A shop that can't be robbed yet may still have something to buy in time.
+    return !this.tasksAt(pin).some((t) => ['open', 'closing'].includes(this.timing(t)));
   }
   isShown(pin: Pin) {
-    if (this.only) return this.only.categories.includes(pin.cat) && !this.isAhead(pin);
+    if (this.only) return this.only.test(pin) && (this.only.whenever || !this.isOutOfReach(pin));
     const { inside, off, offIn, offKinds, hideFound } = this.settings;
     const wanted = inside ? !!pin.interior && !offIn[pin.interior] : !off[pin.cat] && !offKinds[kindKey(pin)];
-    return wanted && !(hideFound && this.isFound(pin)) && !this.isAhead(pin);
+    return wanted && !(hideFound && this.isFound(pin)) && !this.isOutOfReach(pin);
   }
   /** Whether the pin only sits roughly in the right area on the current map. */
   isRough(pin: Pin) {
@@ -191,9 +232,12 @@ export class Guide {
   /* ── Changing progress ── */
 
   toggleFound(pin: Pin) {
-    if (this.isFound(pin)) delete this.progress.found[pin.id];
-    else this.progress.found[pin.id] = 1;
-    this.changed('found', pin.id);
+    this.toggleDone(pin.id);
+  }
+  toggleDone(id: string) {
+    if (this.progress.found[id]) delete this.progress.found[id];
+    else this.progress.found[id] = 1;
+    this.changed('found', id);
   }
   setNote(pin: Pin, text: string) {
     if (text.trim()) this.progress.notes[pin.id] = text;
@@ -252,7 +296,11 @@ export class Guide {
   }
   /** Shows one topic by itself for now. The user's own filters are left alone, and come back after. */
   showOnly(name: string, categories: readonly Category[]) {
-    this.only = { name, categories };
+    this.showWhere(name, (pin) => categories.includes(pin.cat));
+  }
+  /** The same for any choice of pins. `whenever` also shows what the player's chapter would hide. */
+  showWhere(name: string, test: (pin: Pin) => boolean, whenever = false) {
+    this.only = { name, test, whenever };
     this.events.emit('filters');
   }
   showEverything() {

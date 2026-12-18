@@ -8,6 +8,8 @@ export interface PinLook {
   /** Radius of the round part, in screen pixels. */
   radius: number;
   found: boolean;
+  /** Something here closes with a chapter. */
+  timed: boolean;
   /** How many pins share the spot. */
   count: number;
   state: 'plain' | 'hover' | 'selected';
@@ -24,6 +26,7 @@ export const SMALLEST = 8.5;
 const INK = '#0e0d1d';
 const FOUND = '#716a96';
 const TICK = '#2f9e68';
+const HOURGLASS = '#ffc24b';
 const ACCENT = '#fff5c9';
 /** The round part sits this far above the tip, so the sides meet it without a kink. */
 export const LIFT = Math.SQRT2;
@@ -55,7 +58,15 @@ export class PinSprites {
   }
   get(look: PinLook): Sprite {
     const badge = Math.min(look.count, 100);
-    const key = [look.category, look.icon.icon, look.radius, look.found, look.state, badge].join();
+    const key = [
+      look.category,
+      look.icon.icon,
+      look.radius,
+      look.found,
+      look.timed,
+      look.state,
+      badge,
+    ].join();
     const known = this.sprites.get(key);
     if (known) return known;
     const sprite = this.paint({ ...look, count: badge });
@@ -63,7 +74,7 @@ export class PinSprites {
     return sprite;
   }
 
-  private paint({ category, icon, radius: r, found, count, state }: PinLook): Sprite {
+  private paint({ category, icon, radius: r, found, timed, count, state }: PinLook): Sprite {
     const margin = 9;
     const width = r * 2 + margin * 2;
     const height = r * (1 + LIFT) + margin * 2;
@@ -108,9 +119,29 @@ export class PinSprites {
     if (icon.line) g.stroke(pathOf(icon));
     else g.fill(pathOf(icon));
     g.restore();
+    if (timed) this.paintHourglass(g, r);
     if (count > 1) this.paintCount(g, count, r, found);
     else if (found) this.paintTick(g, r);
     return { image, tipX, tipY };
+  }
+  /** An amber hourglass on the other shoulder, for what won't wait. */
+  private paintHourglass(g: CanvasRenderingContext2D, r: number) {
+    const [x, y] = [-r * 0.8, -r * (LIFT + 0.72)];
+    g.beginPath();
+    g.arc(x, y, 6.5, 0, Math.PI * 2);
+    g.fillStyle = HOURGLASS;
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.fillStyle = INK;
+    g.beginPath();
+    g.moveTo(x - 2.8, y - 3.4);
+    g.lineTo(x + 2.8, y - 3.4);
+    g.lineTo(x - 2.8, y + 3.4);
+    g.lineTo(x + 2.8, y + 3.4);
+    g.closePath();
+    g.fill();
   }
   /** The same green tick as in the guides. */
   private paintTick(g: CanvasRenderingContext2D, r: number) {

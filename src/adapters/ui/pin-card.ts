@@ -1,13 +1,15 @@
 import { CATEGORIES } from '../../data/catalogue';
+import { canWait } from '../../data/chapters';
 import { kindGuide, type KindGuide } from '../../data/details';
 import { lookUps, sourceLinks } from '../../data/sites';
+import { closingNote, whenOf, type Task } from '../../domain/chapters';
 import { INTERIORS, type InteriorKind } from '../../domain/interiors';
 import { IMPORT_SOURCE, type Pin, type Video } from '../../domain/pins';
 import { closeButton } from './card-shell';
 import type { Ui } from './context';
 import { $, each, esc, onClick } from './dom';
 import { guideButton, guideFor } from './guide-links';
-import { pinBadge, playIcon, tickIcon } from './icons';
+import { pinBadge, hourglassIcon, playIcon, tickIcon } from './icons';
 import { bindRows, kindOf, pinRow, titleOf } from './pin-row';
 
 const MOST_VIDEOS = 3;
@@ -27,6 +29,23 @@ const outside = (url: string, text: string) =>
 /** The same as the button below the steps, without scrolling down to it. */
 const foundTick = (found: boolean) =>
   `<button class="icon tick" data-a="found" aria-pressed="${found}" aria-label="${found ? 'Found' : 'Mark as found'}" title="${found ? 'Found. Click to undo' : 'Mark as found'}">${tickIcon}</button>`;
+
+/** A pin that closes with a chapter says so before anything else. */
+function deadline(ui: Ui, pin: Pin) {
+  if (!pin.closes) return '';
+  const state = { gone: 'This has closed in your chapter.', closing: 'Do it before your chapter ends.', ahead: '', open: '' }[ui.guide.timing(pin)]; // prettier-ignore
+  return `<div class="box when"><strong>${hourglassIcon}${esc(whenOf(pin))}</strong>${esc([closingNote(pin), state].filter(Boolean).join(' '))}</div>`;
+}
+/** Things to do at this pin before a chapter ends, each with its own tick. */
+function tasksHere(ui: Ui, pin: Pin) {
+  const { guide } = ui;
+  const row = (t: Task) =>
+    `<div class="todo"><button class="icon tick" data-done="${esc(t.id)}" aria-pressed="${guide.isDone(t.id)}" aria-label="${esc(t.name)}: ${guide.isDone(t.id) ? 'done' : 'mark as done'}">${tickIcon}</button><div><strong>${esc(t.name)}</strong><small>${esc(whenOf(t))}. ${esc(closingNote(t))}</small><p>${esc(t.what)}</p>${t.steps.length ? `<ol>${t.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</div></div>`;
+  const list = guide
+    .tasksAt(pin)
+    .filter((t) => (!t.story || guide.settings.story) && guide.timing(t) !== 'gone');
+  return list.length ? `<h3>${hourglassIcon}To do here in time</h3>${list.map(row).join('')}` : '';
+}
 
 function photos({ photos: list }: Pin) {
   if (!list?.length) return '';
@@ -97,6 +116,7 @@ function body(ui: Ui, pin: Pin) {
   const isBare = pin.imported && !pin.description && !pin.steps.length;
   return [
     pin.description && `<p>${esc(pin.description)}</p>`,
+    deadline(ui, pin),
     guideButton(guideFor(pin)),
     pin.interior &&
       `<p class="in" style="--c:${INTERIORS[pin.interior as InteriorKind].color}">You can go inside</p>`,
@@ -104,6 +124,7 @@ function body(ui: Ui, pin: Pin) {
     isBare &&
       !about &&
       '<p class="note" style="margin-top:8px">Position only. There are no written steps for this one yet.</p>',
+    tasksHere(ui, pin),
     steps(isPlace(pin) ? 'What to do here' : 'How to get it', pin.steps),
     pin.reward && box('What you get', pin.reward, 'reward'),
     pin.need && box('Before you go', pin.need),
@@ -129,6 +150,16 @@ function body(ui: Ui, pin: Pin) {
     .join('');
 }
 
+/** For pins with no deadline: the chapter they open in, or that guides say they can wait. */
+const timeTag = (pin: Pin) =>
+  pin.closes
+    ? ''
+    : (pin.chapter ?? 0) > 1
+      ? `, from Chapter ${pin.chapter}`
+      : canWait(pin.cat)
+        ? ', any time'
+        : '';
+
 export function showPinCard(ui: Ui, pin: Pin, keepScroll = false) {
   const { guide, card, actions } = ui;
   const masked = guide.isMasked(pin);
@@ -140,7 +171,7 @@ export function showPinCard(ui: Ui, pin: Pin, keepScroll = false) {
   const reveal =
     '<p>This entry gives away part of the story.</p><div class="act"><button class="main" data-a="reveal">Show story spoilers</button></div>';
   card.show(
-    `<div class="top">${pinBadge(pin)}<span>${esc(kindOf(pin))}<br>${esc(guide.placeName(pin))}${pin.chapter ? `, from Chapter ${pin.chapter}` : ''}</span>${masked ? '' : foundTick(guide.isFound(pin))}${closeButton}</div>
+    `<div class="top">${pinBadge(pin)}<span>${esc(kindOf(pin))}<br>${esc(guide.placeName(pin))}${esc(timeTag(pin))}</span>${masked ? '' : foundTick(guide.isFound(pin))}${closeButton}</div>
      ${heading}${masked ? reveal : body(ui, pin)}`,
     {
       close: () => actions.closeCard(),
@@ -171,6 +202,10 @@ export function showPinCard(ui: Ui, pin: Pin, keepScroll = false) {
     keepScroll,
   );
   if (masked) return;
+  onClick(card.element, '[data-done]', ({ dataset }) => {
+    guide.toggleDone(dataset.done!);
+    again();
+  });
   card
     .field<HTMLTextAreaElement>('note')
     .addEventListener('input', (e) => guide.setNote(pin, (e.target as HTMLTextAreaElement).value));

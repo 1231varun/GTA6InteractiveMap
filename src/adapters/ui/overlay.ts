@@ -108,7 +108,7 @@ export class Overlay {
     shown.sort((a, b) => rank(a) - rank(b));
     const onScreen = this.groundToScreen();
     const toMark = (x: number, y: number, items: Pin[], isSelected = false): PinMark => ({
-      x, y, items, face: faceOf(items), isSelected, height: renderer.heightAt(x, y), isFound: items.every((p) => guide.isFound(p)),
+      x, y, items, face: faceOf(items), isSelected, height: renderer.heightAt(x, y), isFound: items.every((p) => guide.isFound(p)), isTimed: items.some((p) => guide.isTimed(p)),
       left: 0, top: 0, isVisible: false, radius: 0,
     }); // prettier-ignore
     const marks = stack(shown, (p) => onScreen(guide.positionOf(p)), pinSpacing(renderer.pixel, layout.isPhone))

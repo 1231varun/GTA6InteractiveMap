@@ -66,6 +66,12 @@ The guide pages are plain HTML that works without scripts. Inside the app they o
 
 `video-player.ts` plays a tutorial in a small window above everything else. Nothing is asked of YouTube before someone opens a video. It uses the ordinary player rather than the one without cookies, so someone who is signed in to YouTube in that browser is signed in here as well, where the browser allows it. YouTube has to be told which site is asking, or it refuses to play.
 
+## Chapters
+
+`domain/chapters.ts` answers one question: for a player in a given chapter, is something not open yet, open, to be done before the chapter ends, or gone? A pin or a task can have a chapter it opens in and one it closes with. `Guide` hides what's out of reach, and keeps a place on the map while a task there is still open. The Chapters tab (`chapter-tab.ts`) lists what closes with the player's chapter, the pin card says when a pin closes, and pins with a deadline carry an hourglass. Tasks have no pin of their own; their ticks are stored with the found pins, so they sync and back up the same way. The same list is a guide page (`chapter-page.ts`), with later chapters folded away.
+
+A pin marked as a story spoiler stops being hidden once the player says they've reached the chapter it opens in.
+
 ## The night view
 
 A town lights itself: `TOWN` in `shaders.ts` works out how built-up and how lively a spot is, and every material adds that light. The ground adds lamps along the roads and neon at the foot of buildings, and hotels and bars get a coloured wash and a neon roofline.

@@ -76,6 +76,7 @@ ${REGIONS.map((r, i) => `- [GTA 6 locations: ${r.name}](${SITE.url}guides/${REGI
 
 ## Optional
 
+- [Before each chapter ends](${SITE.url}guides/before-each-chapter-ends/): what closes with each of the five chapters, and what can wait
 - [The interactive map](${SITE.url}): needs a browser with WebGL
 - [Every page](${SITE.url}sitemap.xml): the sitemap, with a page for each of ${count(paths.size, 'find')}
 - [Credits and licences](${SITE.url}credits/): where the data comes from, and its terms

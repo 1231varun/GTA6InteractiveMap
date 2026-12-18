@@ -1,14 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { CHAPTER_ENDS, TASKS } from '../../data/chapters';
 import { GUIDE_TOPICS, REGION_PAGES } from '../../data/guide-topics';
 import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
+import { CHAPTERS } from '../../domain/chapters';
 import { offsetBetween } from '../../domain/compass';
 import type { Pin } from '../../domain/pins';
 import type { Places } from '../../domain/places';
 import { buildGuideWorld } from '../../../tools/guide-world';
 import { readLicences } from '../../../tools/licences';
 import { guideFor, guideForPlace } from '../ui/guide-links';
+import { CHAPTER_PAGE } from './chapter-page';
 import { buildGuidePages, type SiteFile } from './guide-pages';
 
 let pins: Pin[];
@@ -33,7 +36,8 @@ describe('guide pages', () => {
   it('makes a page for every topic and region, and for finds with plenty to say about them', () => {
     expect(REGION_PAGES).toHaveLength(REGIONS.length);
     const isEntry = (p: SiteFile) => p.path.split('/').length === 4;
-    expect(pages.filter((p) => !isEntry(p))).toHaveLength(2 + GUIDE_TOPICS.length + REGIONS.length);
+    // The list of guides, the chapters page and the credits, besides the topics and regions.
+    expect(pages.filter((p) => !isEntry(p))).toHaveLength(3 + GUIDE_TOPICS.length + REGIONS.length);
     const entries = pages.filter(isEntry);
     expect(entries.length).toBeGreaterThan(500);
     for (const { path, content } of entries) {
@@ -80,9 +84,30 @@ describe('guide pages', () => {
     expect(find(home, /rel="canonical" href="([^"]*)/)).toBe(SITE.url);
   });
 
+  it('lists what closes with each chapter, without story spoilers, and lets every task be ticked', () => {
+    const html = pages.find((p) => p.path === `${CHAPTER_PAGE}index.html`)!.content;
+    for (const chapter of CHAPTERS) expect(html).toContain(`id="chapter-${chapter}"`);
+    for (const [chapter, { mission }] of CHAPTER_ENDS) expect(html, `Chapter ${chapter}`).toContain(mission);
+    for (const task of TASKS) {
+      expect(html.includes(`data-tick="${task.id}"`), task.name).toBe(!task.story);
+      expect(task.sources.length, task.name).toBeGreaterThan(0);
+      if (task.at)
+        expect(
+          pins.some((p) => p.id === task.at),
+          task.name,
+        ).toBe(true);
+    }
+    for (const pin of pins.filter((p) => p.closes && !p.story))
+      expect(html, pin.name).toContain(`id="${pin.id}"`);
+    for (const pin of pins.filter((p) => p.story)) expect(html).not.toContain(`id="${pin.id}"`);
+    expect(html).not.toMatch(/undefined|NaN/);
+  });
+
   it('has no broken links between pages, or to entries and pins', () => {
     const ids = new Set(pins.map((p) => p.id));
     const slugs = new Set([...GUIDE_TOPICS, ...REGION_PAGES].map((t) => t.slug));
+    // The app also shows what closes with one chapter.
+    const shows = new Set([...slugs, ...CHAPTERS.map((chapter) => `chapter-${chapter}`)]);
     const byAddress = new Map(pages.map((p) => [SITE.url + p.path.replace('index.html', ''), p.content]));
     for (const { path, content } of pages) {
       const base = SITE.url + path.replace('index.html', '');
@@ -105,7 +130,7 @@ describe('guide pages', () => {
         if (address === SITE.url) {
           const [kind, value] = hash.split('=');
           if (kind === 'pin') expect(ids.has(value), href).toBe(true);
-          else if (hash) expect(kind === 'show' && slugs.has(value), href).toBe(true);
+          else if (hash) expect(kind === 'show' && shows.has(value), href).toBe(true);
           continue;
         }
         expect(byAddress.has(address), `${path} links to ${href}`).toBe(true);

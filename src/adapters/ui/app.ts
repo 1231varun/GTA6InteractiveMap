@@ -17,6 +17,7 @@ import type { Stop } from '../../domain/trail';
 import { AlignmentCard } from './alignment-card';
 import { showBackupCard } from './backup-card';
 import { CardShell } from './card-shell';
+import { beforeEnd } from './chapter-tab';
 import type { Actions, Ui } from './context';
 import { Controls } from './controls';
 import { $, isFramed } from './dom';
@@ -165,10 +166,11 @@ export class App implements Actions {
   private toggleFound(id: string) {
     const { guide, card, selected } = this.ui;
     const pin = guide.find(id);
-    if (!pin) return;
-    guide.toggleFound(pin);
+    // Tasks have no pin of their own, only a tick.
+    if (!pin && !guide.tasks.some((t) => t.id === id)) return;
+    guide.toggleDone(id);
     // Its card may be waiting under the guide.
-    if (card.isOpen && selected === pin) showPinCard(this.ui, pin, true);
+    if (pin && card.isOpen && selected === pin) showPinCard(this.ui, pin, true);
   }
   /** Closing a guide leads to the map as it was, however many pages were read in between. */
   private closeGuide() {
@@ -200,6 +202,8 @@ export class App implements Actions {
     const pin = id && this.ui.guide.find(decodeURIComponent(id));
     if (pin) return this.openPin(pin);
     const slug = PAGE_LINK.exec(hash)?.[1];
+    const chapter = Number(/^chapter-(\d)$/.exec(slug ?? '')?.[1]);
+    if (chapter) return this.showChapter(chapter);
     const topic = GUIDE_TOPICS.find((t) => t.slug === slug);
     const region = REGIONS[REGION_PAGES.findIndex((r) => r.slug === slug)];
     if (!topic && !region) return;
@@ -212,6 +216,22 @@ export class App implements Actions {
     if (guide.settings.inside) this.setInside(false);
     if (topic) guide.showOnly(topic.name, topic.categories);
     this.lookAt(guide.pins.filter((p) => guide.isShown(p) && (topic || region.places.has(p.place))));
+  }
+  /** Shows only what has to be done before one chapter ends, whatever chapter the player has set. */
+  private showChapter(chapter: number) {
+    const { guide } = this.ui;
+    this.steps.whenSettled(() => {
+      this.steps.visit({ kind: 'show', id: `chapter-${chapter}`, title: beforeEnd(chapter) });
+      this.reader.hide();
+    });
+    this.hideCard();
+    if (guide.settings.inside) this.setInside(false);
+    guide.showWhere(beforeEnd(chapter), (p) => guide.closesIn(p, chapter), true);
+    this.lookAt(guide.pins.filter((p) => guide.isShown(p)));
+  }
+  fitShown() {
+    const { guide } = this.ui;
+    this.lookAt(guide.pins.filter((p) => guide.isShown(p)));
   }
   /** Fits a set of pins into the part of the map that's free. */
   private lookAt(pins: Pin[]) {

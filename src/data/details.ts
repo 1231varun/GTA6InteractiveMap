@@ -1,5 +1,6 @@
 import type { Vec2 } from '../domain/geometry';
 import type { Addition, Category, Details, Extra, GuideBook, Video } from '../domain/pins';
+import { PIN_TIMING } from './chapters';
 import { MOVED, SAME_AS } from './corrections';
 import file from './details.json';
 import { RELIC_NOTES } from './relics';
@@ -93,6 +94,7 @@ export const GUIDE_BOOK: GuideBook = {
   labels: packed.labels,
   sameAs: SAME_AS,
   moved: MOVED,
+  timing: PIN_TIMING,
 };
 
 /** How one kind of place works, for every pin of that kind. */

@@ -1,5 +1,6 @@
 import { IMPORT_SOURCE } from '../domain/pins';
 import { SOURCES } from './catalogue';
+import { CHAPTER_SOURCES } from './chapters';
 import { ALL_SOURCES } from './details';
 import { siteName } from './sites';
 
@@ -62,7 +63,7 @@ export const CREDITS: Credit[] = [
 /** Everyone whose published guides the entries are based on, one link for each site. */
 export const GUIDE_SOURCES = [
   ...new Map(
-    [...Object.values(SOURCES).map(([, url]) => url), ...ALL_SOURCES].map((url) => [
+    [...Object.values(SOURCES).map(([, url]) => url), ...ALL_SOURCES, ...CHAPTER_SOURCES].map((url) => [
       siteName(url),
       { name: siteName(url), url: new URL('/', url).href },
     ]),

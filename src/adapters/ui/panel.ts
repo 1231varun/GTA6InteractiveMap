@@ -1,10 +1,11 @@
 import { CATEGORIES, GROUPS, SOURCES, TOTALS, type GroupId } from '../../data/catalogue';
 import { REGIONS } from '../../data/regions';
-import { EVERY_CHAPTER } from '../../application/guide';
+import { AFTER_STORY, CHAPTERS } from '../../domain/chapters';
 import { INTERIORS } from '../../domain/interiors';
 import { CATEGORIES as CATEGORY_IDS, IMPORT_SOURCE, kindKey, type Category, type Pin } from '../../domain/pins'; // prettier-ignore
 import type { Ui } from './context';
 import { $, each, esc, onClick } from './dom';
+import { renderChapterTab } from './chapter-tab';
 import { badge, houseBadge, kindBadge } from './icons';
 import { bindRows, pinRow } from './pin-row';
 
@@ -13,7 +14,7 @@ const OWN = 'My pins';
 const ROWS = { all: 25, one: 400 };
 const number = (n: number) => n.toLocaleString('en-US');
 
-/** The side panel: filters, enterable buildings, the list and what 100% needs. */
+/** The side panel: filters, chapters, enterable buildings, the list and what 100% needs. */
 export class Panel {
   private region = '';
   /** Categories whose kinds are unfolded. */
@@ -52,6 +53,7 @@ export class Panel {
     const { guide } = this.ui;
     const pins = guide.pins;
     this.renderFilters(pins);
+    renderChapterTab(this.ui, pins);
     this.renderInteriors(pins);
     this.renderList(pins.filter((p) => guide.isShown(p)));
     this.renderTotals();
@@ -62,7 +64,7 @@ export class Panel {
 
   private renderFilters(pins: Pin[]) {
     const { guide } = this.ui;
-    const { off, offKinds, chapter, hideFound, story, labels } = guide.settings;
+    const { off, offKinds, chapterNow, hideFound, story, labels } = guide.settings;
     const totals = new Map<Category, { all: number; found: number }>();
     const kinds = new Map<Category, Map<string, { name: string; n: number }>>();
     for (const pin of pins) {
@@ -94,11 +96,11 @@ export class Panel {
       const some = inGroup(id).some((c) => !off[c]);
       return `<div class="group" style="--c:${color}"><button class="gh" data-g="${id}">${name}<span>${some ? 'Hide' : 'Show'}</span></button>${inGroup(id).map(row).join('')}</div>`;
     });
-    const chapters = [1, 2, 3, 4, EVERY_CHAPTER].map(
+    const chapters = [0, ...CHAPTERS, AFTER_STORY].map(
       (n) =>
-        `<option value="${n}" ${chapter === n ? 'selected' : ''}>${n === EVERY_CHAPTER ? 'Show everything' : `Chapter ${n}`}</option>`,
+        `<option value="${n}" ${chapterNow === n ? 'selected' : ''}>${n === AFTER_STORY ? 'Story finished' : n ? `Chapter ${n}` : 'Not set'}</option>`,
     );
-    const later = pins.filter((p) => guide.isAhead(p)).length;
+    const hidden = pins.filter((p) => guide.isOutOfReach(p)).length;
     const tick = (key: string, on: boolean, text: string) =>
       `<label><input type="checkbox" data-s="${key}" ${on ? 'checked' : ''}>${text}</label>`;
     const tab = $('#tab-filters');
@@ -108,8 +110,8 @@ export class Panel {
       ${groups.join('')}
       <p class="note" style="margin-bottom:12px">Extra marker names and positions come from <a href="${url}" target="_blank" rel="noreferrer">${esc(name)}</a>, fitted to this map.</p>
       <div class="set">
-        <label>My chapter<select data-s="chapter">${chapters.join('')}</select></label>
-        ${later ? `<p class="note">${later} pins are hidden until you reach later chapters.</p>` : ''}
+        <label>My chapter<select data-s="chapterNow">${chapters.join('')}</select></label>
+        ${hidden ? `<p class="note">${hidden} pins are hidden because they aren't open in this chapter. The Chapters tab lists them.</p>` : ''}
         ${tick('hideFound', hideFound, "Hide what I've found")}${tick('story', story, 'Show story spoilers')}${tick('labels', labels, 'Show place names')}
       </div>`;
     tab.scrollTop = scroll;

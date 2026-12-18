@@ -27,6 +27,7 @@ import type { Vec2 } from './domain/geometry';
 import type { Pin } from './domain/pins';
 import { heightOn } from './domain/ground-grid';
 import { buildMeasuredGuide } from './measured-guide';
+import { TASKS } from './data/chapters';
 import { buildWorldWithInteriors, categoryNames, places, projection } from './guide-data';
 
 /* The one place that knows every layer. Everything is created here and handed its dependencies. */
@@ -102,6 +103,7 @@ async function start() {
   const clock = { now: () => Date.now() };
   const guide = new Guide({
     pins: [...plan.pins, ...photoPins],
+    tasks: TASKS,
     places: plan.places,
     regions: REGIONS,
     categoryNames,

@@ -25,7 +25,8 @@ export interface Settings {
   hideFound: boolean;
   story: boolean;
   labels: boolean;
-  chapter: number;
+  /** The chapter the player is in. 0 until they say, and then nothing is hidden. */
+  chapterNow: number;
   time: TimeOfDay;
   mode: ViewMode;
   style: MapStyle;
