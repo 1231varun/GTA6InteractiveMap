@@ -72,6 +72,14 @@ The guide pages are plain HTML that works without scripts. Inside the app they o
 
 A pin marked as a story spoiler stops being hidden once the player says they've reached the chapter it opens in.
 
+## Loot
+
+`domain/loot.ts` describes what a place pays: the whole take as a range of dollars, and a haul for each kind of loot there, such as weed or marked bills. Each figure carries the names of the different sites behind it, and that count is the confidence score: one site is a claim, two agree, three or more settle it. For a haul, "who says it's there" and "whose figures fit together" are kept apart, because guides agree far more often on what a place holds than on what it sold for.
+
+`byLoot` ranks places for all loot, for one kind of it, or for any drug. A place with no figure for what's wanted falls back on its whole take, so a farm known for "a lot of weed" isn't lost at the bottom. `wantedBy` turns the words someone types into the kinds of loot they mean.
+
+A pin gets its loot in `buildPins`. Places nobody wrote about one by one share what guides say of their kind, marked as typical, and the interface shows those as one row for the whole kind. The Loot tab (`loot-tab.ts`) is the ranking, with a switch to keep only what two or more sources agree on. The search box offers a kind of loot before the places that match, the list can be sorted by loot, and the pin card has a box with every figure and its sources. The same rankings are a guide page (`loot-page.ts`).
+
 ## The night view
 
 A town lights itself: `TOWN` in `shaders.ts` works out how built-up and how lively a spot is, and every material adds that light. The ground adds lamps along the roads and neon at the foot of buildings, and hotels and bars get a coloured wash and a neon roofline.

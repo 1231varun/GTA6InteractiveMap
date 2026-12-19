@@ -2,6 +2,7 @@ import { fitsFrame } from './positions';
 import { AFTER_STORY, timingOf, type Task, type Timed, type Timing } from '../domain/chapters';
 import type { Vec2 } from '../domain/geometry';
 import type { MapFrame } from '../domain/frames';
+import { GOOD_NAMES, holds, wantedBy, type Wanted } from '../domain/loot';
 import { kindKey, type Category, type Pin } from '../domain/pins';
 import type { Places, Region } from '../domain/places';
 import {
@@ -173,19 +174,30 @@ export class Guide {
     return !this.isMoved(pin) && (!!pin.approximate || (!!this.frame && !pin.game && pin.cat !== 'mine'));
   }
 
-  search(query: string, limit = 40) {
+  /** Places and pins that match, after the kinds of loot the words ask for. */
+  search(query: string, limit = 40): ({ pin: Pin } | { place: string } | { loot: Wanted })[] {
     const { places, categoryNames } = this.deps;
+    // What a place is known to hold counts as words about it, so "weed" finds the farms too.
+    const held = ({ loot }: Pin) =>
+      loot && !loot.typical ? loot.hauls.map((h) => GOOD_NAMES[h.good].name).join(' ') : '';
     const items: Searchable<{ pin: Pin } | { place: string }>[] = [
       ...Object.entries(places).map(([key, p]) => ({ value: { place: key }, name: p.name, boost: 1.1 })),
       ...this.pins
         .filter((p) => !this.isMasked(p))
+        // Among equal matches, the place that pays most comes first.
+        .sort((a, b) => (b.loot?.worth?.high ?? 0) - (a.loot?.worth?.high ?? 0))
         .map((p) => ({
           value: { pin: p },
           name: p.name,
-          text: `${this.placeName(p)} ${categoryNames[p.cat]} ${p.label ?? ''} ${p.description}`,
+          text: `${this.placeName(p)} ${categoryNames[p.cat]} ${p.label ?? ''} ${p.description} ${held(p)}`,
         })),
     ];
-    return search(items, query, limit);
+    const loot = wantedBy(query).filter((wanted) => this.lootCount(wanted));
+    return [...loot.map((wanted) => ({ loot: wanted })), ...search(items, query, limit)];
+  }
+  /** How many places have a kind of loot. */
+  lootCount(wanted: Wanted) {
+    return this.pins.filter((p) => holds(p.loot, wanted)).length;
   }
 
   /* ── Where things are on the current base map ── */

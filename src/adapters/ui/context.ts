@@ -2,6 +2,7 @@ import type { BaseMaps } from '../../application/base-maps';
 import type { Guide } from '../../application/guide';
 import type { MapRenderer, TimeOfDay, ViewMode } from '../../application/ports';
 import type { Vec2 } from '../../domain/geometry';
+import type { Wanted } from '../../domain/loot';
 import type { Pin } from '../../domain/pins';
 import type { CardShell } from './card-shell';
 import type { Layout } from './layout';
@@ -17,6 +18,8 @@ export interface Actions {
   closeCard(): void;
   /** Moves the map so everything that's showing fits. */
   fitShown(): void;
+  /** Ranks the places with one kind of loot, and shows only those on the map. */
+  openLoot(wanted: Wanted): void;
   setMode(mode: ViewMode, keepView?: boolean): void;
   setTime(time: TimeOfDay): void;
   setInside(on: boolean): void;

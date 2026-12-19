@@ -1,6 +1,7 @@
 import type { Closing, Timed } from './chapters';
 import type { Vec2 } from './geometry';
 import type { Land } from './landform';
+import type { Loot } from './loot';
 import type { Places } from './places';
 import type { Projection } from './projection';
 
@@ -43,6 +44,8 @@ export interface Pin {
   label?: string;
   need?: string;
   reward?: string;
+  /** What it pays, with the number of sites that agree. */
+  loot?: Loot;
   tips?: string[];
   videos?: Video[];
   extras?: Extra[];
@@ -116,8 +119,14 @@ export interface GuideBook {
   /** Written entries and the marker that shows the same thing. */
   sameAs?: Readonly<Record<string, string>>;
   moved?: Readonly<Record<string, Move>>;
+  /** The district a pin is in, where it isn't the nearest one. */
+  placed?: Readonly<Record<string, string>>;
   /** When pins open and close, where guides say. */
   timing?: ReadonlyMap<string, Timed>;
+  /** What single places pay. */
+  loot?: ReadonlyMap<string, Loot>;
+  /** What every place of a kind pays, for those nobody wrote about one by one. */
+  kindLoot?: Readonly<Record<string, Loot>>;
 }
 
 type MarkerRow = [id: string, x: number, y: number, name: string | 0, low?: number, code?: string];
@@ -143,7 +152,7 @@ export function buildPins(
   places: Places,
   landform: Pick<Land, 'ashore'>,
   projection: Projection,
-  { notes = {}, details = new Map(), additions = [], labels = {}, sameAs = {}, moved = {}, timing = new Map() }: GuideBook = {}, // prettier-ignore
+  { notes = {}, details = new Map(), additions = [], labels = {}, sameAs = {}, moved = {}, placed = {}, timing = new Map(), loot = new Map(), kindLoot = {} }: GuideBook = {}, // prettier-ignore
 ): Pin[] {
   const towns = Object.entries(places).filter(([, p]) => p.tier > 1 && !p.water);
   const nearestPlace = (x: number, y: number) => {
@@ -169,7 +178,15 @@ export function buildPins(
     const [x, y] = settle(game ? projection.toMap(game) : [entry.x, entry.y], !!entry.underwater);
     const approximate = game ? !!move?.approximate : entry.approximate;
     const label = entry.label ?? labels[entry.id] ?? twin?.label;
-    return { ...entry, x, y, game, approximate, label, place: move?.place ?? entry.place };
+    return {
+      ...entry,
+      x,
+      y,
+      game,
+      approximate,
+      label,
+      place: placed[entry.id] ?? move?.place ?? entry.place,
+    };
   });
   const imported = markers.groups.flatMap(({ c, l, m }) =>
     m.flatMap(([id, X, Y, name, low, code]): Pin[] => {
@@ -179,7 +196,7 @@ export function buildPins(
       const [x, y] = settle(projection.toMap(game), underwater);
       return [{
         id, cat: c as Category, name: name || l, label: l, description: '', x, y, game,
-        underwater, code, place: moved[id]?.place ?? nearestPlace(x, y), imported: true,
+        underwater, code, place: placed[id] ?? moved[id]?.place ?? nearestPlace(x, y), imported: true,
         partOf: notes[id]?.partOf, steps: notes[id]?.steps ?? [], sources: [IMPORT_SOURCE, ...(notes[id]?.sources ?? [])],
       }]; // prettier-ignore
     }),
@@ -199,6 +216,14 @@ export function buildPins(
   return [...guide, ...imported, ...extra].map((pin) => {
     const { chapter, closes } = timing.get(pin.id) ?? {};
     const known = applyDetails(pin, details.get(pin.id));
-    return { ...known, chapter: chapter ?? known.chapter, closes: closes ?? known.closes };
+    const own = loot.get(pin.id);
+    return {
+      ...known,
+      chapter: chapter ?? known.chapter,
+      closes: closes ?? known.closes,
+      loot: own ?? kindLoot[known.label ?? ''],
+      // The pages a place's loot was read on are sources of that pin like any other.
+      sources: own ? [...new Set([...known.sources, ...own.pages])] : known.sources,
+    };
   });
 }

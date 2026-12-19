@@ -69,6 +69,26 @@ export const SAME_AS: Record<string, string> = {
   't-kolt': 'i694769d',
 };
 
+/**
+ * The district guides name, where it isn't the one whose middle lies nearest to the pin.
+ * Found on 19 December 2026, when several guides were read side by side for what each place pays.
+ */
+export const PLACED: Record<string, string> = {
+  // Saber Shipping Facility and its safe. Four guides say Balsero, and so does our own text.
+  ia346ceb: 'balsero',
+  if9dc55b: 'balsero',
+  // Palmis Liquor, the cigar front behind it and its safe are in La Perle.
+  ida3b562: 'laperle',
+  i2dcf27d: 'laperle',
+  i4c50f9d: 'laperle',
+  // The safe inside Lombank, Bayside.
+  ie8ed408: 'bayside',
+  // The safe at Slator Towing, which guides and the yard's own pin put in Salton.
+  i736d510: 'salton',
+  // Mill Station Radar Base. Two guides file it under Grassrivers, north of Watson Bay.
+  i8bb4548: 'grassrivers',
+};
+
 const at = (x: number, y: number, place?: string): Move => ({ game: [x, y] as Vec2, place });
 
 /** Where things really are, for entries that no marker covers or that were linked to the wrong one. */

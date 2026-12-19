@@ -1,5 +1,6 @@
 import { CATEGORIES, GROUPS } from '../../data/catalogue';
 import { sourceLinks } from '../../data/sites';
+import { holds, inWords } from '../../domain/loot';
 import type { Category, Pin, Video } from '../../domain/pins';
 import { esc } from '../ui/dom';
 
@@ -37,11 +38,15 @@ export const count = (n: number, one: string, many = `${one}s`) =>
 export const shorten = (text: string, most: number) =>
   text.length <= most ? text : `${text.slice(0, text.lastIndexOf(' ', most - 1)).replace(/[,;:.]$/, '')}…`;
 
+/** What this very place pays, with how many sources agree. What's only known of its kind is said once, elsewhere. */
+export const ownLoot = ({ loot }: Pin) => (holds(loot, 'any') && !loot.typical ? inWords(loot) : '');
+
 /** Everything there is to know about one pin, below its name. */
 export const pinDetails = (pin: Pin) =>
   [
     pin.code ? `<p class="box code">Code: <b>${esc(pin.code)}</b></p>` : '',
     pin.reward ? `<p class="box"><strong>What you get:</strong> ${esc(pin.reward)}</p>` : '',
+    ownLoot(pin) ? `<p class="box"><strong>Loot:</strong> ${esc(ownLoot(pin))}</p>` : '',
     pin.need ? `<p class="box"><strong>Before you go:</strong> ${esc(pin.need)}</p>` : '',
     tipList(pin.tips),
     pin.clash ? `<p class="box"><strong>Guides disagree:</strong> ${esc(pin.clash)}</p>` : '',

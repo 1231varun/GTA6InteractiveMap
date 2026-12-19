@@ -16,6 +16,7 @@ An unofficial field guide and 2D/3D interactive map for exploring Leonida in GTA
 - Back and forward between the map and the guides, with each guide open where you left it
 - Ticks for what you've found, on the map and beside every entry in the guides
 - A chapter view: what to do before each of the five chapters ends, what opens in it, and what can wait
+- A loot view: the best-paying places for cash, jewelry and each drug, biggest first, with a score for how many sources agree on each figure
 - The state in its real shape, true to scale, in two styles: **Scenic**, with realistic water, light and traffic, and **Streets**, a clean road map
 - 3D cities, with nearly 700 places you can walk into
 - Your own map images as extra layers

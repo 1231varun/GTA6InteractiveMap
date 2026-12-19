@@ -7,7 +7,7 @@ import { hasDirections, type Pin } from '../../domain/pins';
 import type { Places } from '../../domain/places';
 import { entryUrl } from './entry-pages';
 import type { SiteFile } from './guide-pages';
-import { count, shorten, videoUrl } from './page-parts';
+import { ownLoot, count, shorten, videoUrl } from './page-parts';
 
 /* The guides again as Markdown, and an index of them, for assistants and other tools that read plain text.
    The index follows https://llmstxt.org */
@@ -26,6 +26,7 @@ export function plainPages(
       pin.chapter && `Available from: Chapter ${pin.chapter}`,
       pin.code && `Code: ${pin.code}`,
       pin.reward && `What you get: ${pin.reward}`,
+      ownLoot(pin) && `Loot: ${ownLoot(pin)}`,
       pin.need && `Before you go: ${pin.need}`,
       ...(pin.tips ?? []).map((tip) => `Tip: ${tip}`),
       pin.clash && `Guides disagree: ${pin.clash}`,
@@ -77,6 +78,7 @@ ${REGIONS.map((r, i) => `- [GTA 6 locations: ${r.name}](${SITE.url}guides/${REGI
 ## Optional
 
 - [Before each chapter ends](${SITE.url}guides/before-each-chapter-ends/): what closes with each of the five chapters, and what can wait
+- [The biggest loot](${SITE.url}guides/biggest-loot/): the best-paying places for cash, jewelry and each drug, with how many guides agree on each figure
 - [The interactive map](${SITE.url}): needs a browser with WebGL
 - [Every page](${SITE.url}sitemap.xml): the sitemap, with a page for each of ${count(paths.size, 'find')}
 - [Credits and licences](${SITE.url}credits/): where the data comes from, and its terms

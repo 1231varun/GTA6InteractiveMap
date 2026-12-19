@@ -93,6 +93,8 @@ const NAMES: Record<string, string> = {
   'gurugamer.com': 'GuruGamer',
   'ofzenandcomputing.com': 'Of Zen and Computing',
   'playday.one': 'DayOne',
+  'sportskeeda.com': 'Sportskeeda',
+  'orcz.com': 'Orcz',
 };
 
 export interface SourceLink {

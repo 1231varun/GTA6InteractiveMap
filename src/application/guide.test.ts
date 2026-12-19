@@ -165,4 +165,27 @@ describe('guide', () => {
     expect(guide.importBackup(backup)).toBe(true);
     expect(guide.foundCount).toBe(1);
   });
+  it('finds a kind of loot by the words for it, then the places that hold it, richest first', () => {
+    const weed = (low: number, high: number) => ({
+      worth: { low, high },
+      sites: ['A'],
+      pages: [],
+      hauls: [{ good: 'weed' as const, sites: ['A'], priced: [] }],
+    });
+    const guide = create([
+      pin('Barber', { loot: weed(1900, 13500) }),
+      pin('Farm', { loot: weed(9400, 36200) }),
+      pin('Weed Shop'),
+      pin('Bank', { loot: { worth: { low: 5000, high: 20000 }, sites: ['A'], pages: [], hauls: [] } }),
+      pin('Vault', { story: true, loot: weed(50000, 90000) }),
+    ]);
+    const hits = guide.search('weed');
+    expect(hits[0]).toEqual({ loot: 'weed' });
+    // The name still wins, and among the places that only hold it the biggest take leads.
+    expect(hits.slice(1).map((h) => ('pin' in h ? h.pin.id : ''))).toEqual(['Weed Shop', 'Farm', 'Barber']);
+    expect(guide.lootCount('weed')).toBe(3);
+    expect(guide.lootCount('any')).toBe(4);
+    expect(guide.search('acid')).toEqual([]);
+    expect(guide.search('we').some((h) => 'loot' in h)).toBe(false);
+  });
 });

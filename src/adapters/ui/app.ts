@@ -11,6 +11,7 @@ import { GUIDE_TOPICS, REGION_PAGES } from '../../data/guide-topics';
 import { PLACES } from '../../data/places';
 import { REGIONS } from '../../data/regions';
 import type { Vec2 } from '../../domain/geometry';
+import { WANTED, type Wanted } from '../../domain/loot';
 import type { Pin } from '../../domain/pins';
 import type { Places } from '../../domain/places';
 import type { Stop } from '../../domain/trail';
@@ -25,6 +26,7 @@ import { GuideReader } from './guide-reader';
 import { Gestures } from './gestures';
 import { Layout } from './layout';
 import { LayersMenu } from './layers-menu';
+import { isWanted, lootName, lootView } from './loot-tab';
 import { Overlay } from './overlay';
 import { Panel } from './panel';
 import { showPinCard } from './pin-card';
@@ -63,6 +65,7 @@ export class App implements Actions {
   private readonly savedView: SavedView;
   private readonly reader: GuideReader;
   private readonly steps: Steps;
+  private readonly panel: Panel;
   private awaitingSpot: ((at: Vec2) => void) | null = null;
 
   constructor(guide: Guide, maps: BaseMaps, renderer: MapRenderer, toast: Toast) {
@@ -82,7 +85,7 @@ export class App implements Actions {
     this.alignment = new AlignmentCard(this.ui, this.overlay);
     this.controls = new Controls(this.ui);
     this.savedView = new SavedView(guide, renderer);
-    const panel = new Panel(this.ui);
+    const panel = (this.panel = new Panel(this.ui));
     new LayersMenu(this.ui);
     new SearchBox(this.ui);
     const player = new VideoPlayer((message) => toast.notify(message));
@@ -204,6 +207,8 @@ export class App implements Actions {
     const slug = PAGE_LINK.exec(hash)?.[1];
     const chapter = Number(/^chapter-(\d)$/.exec(slug ?? '')?.[1]);
     if (chapter) return this.showChapter(chapter);
+    const loot = WANTED.find((wanted) => slug === `loot-${wanted}`);
+    if (loot) return this.openLoot(loot);
     const topic = GUIDE_TOPICS.find((t) => t.slug === slug);
     const region = REGIONS[REGION_PAGES.findIndex((r) => r.slug === slug)];
     if (!topic && !region) return;
@@ -228,6 +233,21 @@ export class App implements Actions {
     if (guide.settings.inside) this.setInside(false);
     guide.showWhere(beforeEnd(chapter), (p) => guide.closesIn(p, chapter), true);
     this.lookAt(guide.pins.filter((p) => guide.isShown(p)));
+  }
+  /** Ranks the places with one kind of loot in the panel, and leaves only those on the map. */
+  openLoot(wanted: Wanted) {
+    const { guide, layout } = this.ui;
+    this.steps.whenSettled(() => {
+      this.steps.visit({ kind: 'show', id: `loot-${wanted}`, title: lootName(wanted) });
+      this.reader.hide();
+    });
+    this.hideCard();
+    if (guide.settings.inside) this.setInside(false);
+    this.panel.showLoot(wanted);
+    const view = { ...lootView };
+    guide.showWhere(lootName(wanted), (p) => isWanted(p, view) && !p.loot!.typical);
+    this.fitShown();
+    layout.toggle(false);
   }
   fitShown() {
     const { guide } = this.ui;

@@ -5,6 +5,7 @@ import { GUIDE_TOPICS, REGION_PAGES } from '../../data/guide-topics';
 import { REGIONS } from '../../data/regions';
 import { SITE } from '../../data/site';
 import { CHAPTERS } from '../../domain/chapters';
+import { WANTED, holds, topOf } from '../../domain/loot';
 import { offsetBetween } from '../../domain/compass';
 import type { Pin } from '../../domain/pins';
 import type { Places } from '../../domain/places';
@@ -13,6 +14,7 @@ import { readLicences } from '../../../tools/licences';
 import { guideFor, guideForPlace } from '../ui/guide-links';
 import { CHAPTER_PAGE } from './chapter-page';
 import { buildGuidePages, type SiteFile } from './guide-pages';
+import { LOOT_PAGE } from './loot-page';
 
 let pins: Pin[];
 let places: Places;
@@ -36,8 +38,8 @@ describe('guide pages', () => {
   it('makes a page for every topic and region, and for finds with plenty to say about them', () => {
     expect(REGION_PAGES).toHaveLength(REGIONS.length);
     const isEntry = (p: SiteFile) => p.path.split('/').length === 4;
-    // The list of guides, the chapters page and the credits, besides the topics and regions.
-    expect(pages.filter((p) => !isEntry(p))).toHaveLength(3 + GUIDE_TOPICS.length + REGIONS.length);
+    // The list of guides, the chapters page, the loot page and the credits, besides the topics and regions.
+    expect(pages.filter((p) => !isEntry(p))).toHaveLength(4 + GUIDE_TOPICS.length + REGIONS.length);
     const entries = pages.filter(isEntry);
     expect(entries.length).toBeGreaterThan(500);
     for (const { path, content } of entries) {
@@ -103,11 +105,25 @@ describe('guide pages', () => {
     expect(html).not.toMatch(/undefined|NaN/);
   });
 
+  it('ranks the loot, biggest first, and says how many sources agree on each figure', () => {
+    const html = pages.find((p) => p.path === `${LOOT_PAGE}index.html`)!.content;
+    const open = pins.filter((p) => !p.story && !p.loot?.typical);
+    for (const wanted of WANTED)
+      expect(html.includes(`id="loot-${wanted}"`), wanted).toBe(open.some((p) => holds(p.loot, wanted)));
+    // The place that pays most leads the first table.
+    const richest = open.filter((p) => holds(p.loot, 'any')).sort((a, b) => topOf(b.loot!, 'any') - topOf(a.loot!, 'any'))[0]; // prettier-ignore
+    expect(html.indexOf('<tbody>')).toBeLessThan(html.indexOf(`#pin=${richest.id}"`));
+    expect(html.slice(html.indexOf('<tbody>'), html.indexOf(`#pin=${richest.id}"`))).not.toContain('</tr>');
+    expect(html).toMatch(/\d sources agree|Only one source/);
+    for (const pin of pins.filter((p) => p.story)) expect(html).not.toContain(`#pin=${pin.id}"`);
+    expect(html).not.toMatch(/undefined|NaN/);
+  });
+
   it('has no broken links between pages, or to entries and pins', () => {
     const ids = new Set(pins.map((p) => p.id));
     const slugs = new Set([...GUIDE_TOPICS, ...REGION_PAGES].map((t) => t.slug));
-    // The app also shows what closes with one chapter.
-    const shows = new Set([...slugs, ...CHAPTERS.map((chapter) => `chapter-${chapter}`)]);
+    // The app also shows what closes with one chapter, and where one kind of loot is.
+    const shows = new Set([...slugs, ...CHAPTERS.map((chapter) => `chapter-${chapter}`), ...WANTED.map((wanted) => `loot-${wanted}`)]); // prettier-ignore
     const byAddress = new Map(pages.map((p) => [SITE.url + p.path.replace('index.html', ''), p.content]));
     for (const { path, content } of pages) {
       const base = SITE.url + path.replace('index.html', '');

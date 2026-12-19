@@ -4,12 +4,14 @@ import { kindGuide, type KindGuide } from '../../data/details';
 import { lookUps, sourceLinks } from '../../data/sites';
 import { closingNote, whenOf, type Task } from '../../domain/chapters';
 import { INTERIORS, type InteriorKind } from '../../domain/interiors';
+import { GOOD_NAMES, agreement, holds, inDollars, sighting } from '../../domain/loot';
 import { IMPORT_SOURCE, type Pin, type Video } from '../../domain/pins';
 import { closeButton } from './card-shell';
 import type { Ui } from './context';
 import { $, each, esc, onClick } from './dom';
 import { guideButton, guideFor } from './guide-links';
 import { pinBadge, hourglassIcon, playIcon, tickIcon } from './icons';
+import { pips } from './loot-tab';
 import { bindRows, kindOf, pinRow, titleOf } from './pin-row';
 
 const MOST_VIDEOS = 3;
@@ -45,6 +47,28 @@ function tasksHere(ui: Ui, pin: Pin) {
     .tasksAt(pin)
     .filter((t) => (!t.story || guide.settings.story) && guide.timing(t) !== 'gone');
   return list.length ? `<h3>${hourglassIcon}To do here in time</h3>${list.map(row).join('')}` : '';
+}
+
+/** What the place pays, line by line, each with the sites that say so. */
+function lootBox(pin: Pin) {
+  const { loot } = pin;
+  if (!holds(loot, 'any')) return '';
+  const line = (name: string, figure: string, dots: number, said: string) =>
+    `<div class="lootline"><span>${esc(name)}</span><b>${esc(figure)}</b>${pips(dots)}<small>${esc(said)}</small></div>`;
+  const named = (sites: readonly string[], say = agreement) =>
+    sites.length ? `${say(sites.length)}: ${sites.join(', ')}.` : `${say(0)}.`;
+  const whole = loot.worth ? line(loot.typical ? 'Each one' : 'Whole take', inDollars(loot.worth), loot.sites.length, named(loot.sites)) : ''; // prettier-ignore
+  // The dots go with the figure where there is one, and otherwise with whether it's there at all.
+  const hauls = loot.hauls.map((h) =>
+    h.worth
+      ? line(GOOD_NAMES[h.good].name, [h.amount, inDollars(h.worth)].filter(Boolean).join(', '), h.priced.length, `${named(h.priced)}${h.sites.length > h.priced.length ? ` ${sighting(h.sites.length)}.` : ''}`) // prettier-ignore
+      : line(GOOD_NAMES[h.good].name, h.amount ?? 'no figure', h.sites.length, named(h.sites, sighting)),
+  );
+  const notes = [
+    loot.typical && `Guides say this of every ${kindOf(pin).toLowerCase()}. Nobody checked this one by itself.`,
+    loot.odd && `Not counted, because it doesn't fit the others: ${loot.odd}`,
+  ].filter(Boolean); // prettier-ignore
+  return `<div class="box loot"><strong>Loot</strong>${whole}${hauls.join('')}${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>`;
 }
 
 function photos({ photos: list }: Pin) {
@@ -96,7 +120,7 @@ function sources(pin: Pin, about: KindGuide | null) {
   const links = sourceLinks([...(usesMarkers ? [IMPORT_SOURCE] : []), ...pin.sources]);
   const more = sourceLinks(about?.sources ?? []).filter((s) => !links.some((l) => l.name === s.name));
   const guides = links.filter((l) => !l.name.includes('jeanropke')).length;
-  const trust = guides ? `<span>${guides > 1 ? `${guides} guides cover this` : 'Only one guide covers this'}</span>` : ''; // prettier-ignore
+  const trust = guides ? `<span class="trust">${pips(guides)}${guides > 1 ? `${guides} guides cover this` : 'Only one guide covers this'}</span>` : ''; // prettier-ignore
   const list = (title: string, all: typeof links) =>
     all.length ? `<h3>${title}</h3><div class="src">${all.map((l) => outside(l.url, esc(l.name))).join('')}</div>` : ''; // prettier-ignore
   return `${list('Sources', links).replace('<div class="src">', `<div class="src">${trust}`)}${list('More on how it works', more)}${list('Look it up', lookUps(pin.name))}`;
@@ -127,6 +151,7 @@ function body(ui: Ui, pin: Pin) {
     tasksHere(ui, pin),
     steps(isPlace(pin) ? 'What to do here' : 'How to get it', pin.steps),
     pin.reward && box('What you get', pin.reward, 'reward'),
+    lootBox(pin),
     pin.need && box('Before you go', pin.need),
     pin.code && '<div class="box code"><strong>Code</strong><button data-a="code">Show code</button></div>',
     tips(pin.tips),

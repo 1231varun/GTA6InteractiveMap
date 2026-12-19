@@ -1,8 +1,9 @@
 import type { Vec2 } from '../domain/geometry';
 import type { Addition, Category, Details, Extra, GuideBook, Video } from '../domain/pins';
 import { PIN_TIMING } from './chapters';
-import { MOVED, SAME_AS } from './corrections';
+import { MOVED, PLACED, SAME_AS } from './corrections';
 import file from './details.json';
+import { KIND_LOOT, LOOT } from './loot';
 import { RELIC_NOTES } from './relics';
 
 /* What the guides say about each pin and each kind of pin, in our own words. details.json keeps it small:
@@ -94,7 +95,10 @@ export const GUIDE_BOOK: GuideBook = {
   labels: packed.labels,
   sameAs: SAME_AS,
   moved: MOVED,
+  placed: PLACED,
   timing: PIN_TIMING,
+  loot: LOOT,
+  kindLoot: KIND_LOOT,
 };
 
 /** How one kind of place works, for every pin of that kind. */

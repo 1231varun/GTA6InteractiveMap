@@ -12,6 +12,7 @@ import type { Place, Places, Region } from '../../domain/places';
 import { esc } from '../ui/dom';
 import { CHAPTER_PAGE, chapterPage } from './chapter-page';
 import { entryPages, entryPaths } from './entry-pages';
+import { LOOT_PAGE, lootPage } from './loot-page';
 import { drawMap } from './page-map';
 import { UP, MARKER, colorOf, count, groupColor, mapLink, pageButton, pinButton, pinDetails, shorten, sourceList, stepList, tipList, videoList } from './page-parts'; // prettier-ignore
 import { renderPage, type Crumb } from './page-template';
@@ -270,7 +271,7 @@ ${jumpLinks(GUIDE_TOPICS.map((t) => ({ id: t.slug, name: t.name, n: written.filt
       intro: `<p>Directions, codes and warnings for the things worth finding in Leonida. Every entry links to its spot on the map, where you can filter, search and keep track of what you've found.</p>
 <p><a class="to-map main" href="../">${MARKER}Open the interactive map</a></p>`,
       aside: drawMap('../', [], [], 'Map of Leonida', '#ff5c9d'),
-      body: `<h2>By chapter</h2><ul class="grid"><li><a href="${CHAPTER_PAGE.replace('guides/', '')}"><strong>Before each chapter ends</strong><span>What closes with each chapter, and what can wait</span></a></li></ul><h2>By what you're looking for</h2>${topicLinks()}<h2>By area</h2>${regionLinks('')}`,
+      body: `<h2>By chapter</h2><ul class="grid"><li><a href="${CHAPTER_PAGE.replace('guides/', '')}"><strong>Before each chapter ends</strong><span>What closes with each chapter, and what can wait</span></a></li></ul><h2>By what it pays</h2><ul class="grid"><li><a href="${LOOT_PAGE.replace('guides/', '')}"><strong>The biggest loot</strong><span>The best-paying places for cash, jewelry and each drug, with how many guides agree</span></a></li></ul><h2>By what you're looking for</h2>${topicLinks()}<h2>By area</h2>${regionLinks('')}`,
     }),
   };
   const notFound: SiteFile = {
@@ -309,7 +310,7 @@ ${licences.length ? `<h2>Licences in full</h2>${licences.map(({ name, text }) =>
     }),
   };
 
-  const pages = [index, chapterPage(pins, places, GUIDES, nameOf), ...GUIDE_TOPICS.map(topicPage), ...REGIONS.map(regionPage), credits]; // prettier-ignore
+  const pages = [index, chapterPage(pins, places, GUIDES, nameOf), lootPage(pins, places, GUIDES, nameOf), ...GUIDE_TOPICS.map(topicPage), ...REGIONS.map(regionPage), credits]; // prettier-ignore
   const entries = entryPages(pins, places, paths);
   const addresses = ['', ...[...pages, ...entries].map((p) => p.path.replace('index.html', ''))];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
